@@ -90,7 +90,7 @@ export function OverviewPage() {
   if (error && !data) {
     return (
       <>
-        <PageHeader title="调度总览" subtitle="任务计划、执行实例与执行器的实时态势。" />
+        <PageHeader title="调度总览" subtitle="任务计划、执行记录与执行器的运行情况。" />
         <Panel>
           <PanelState
             icon={<CircleSlash className="size-4" />}
@@ -121,7 +121,7 @@ export function OverviewPage() {
   if (isLoading || !data) {
     return (
       <>
-        <PageHeader title="调度总览" subtitle="任务计划、执行实例与执行器的实时态势。" />
+        <PageHeader title="调度总览" subtitle="任务计划、执行记录与执行器的运行情况。" />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-[104px] rounded-[14px]" />
@@ -253,7 +253,7 @@ export function OverviewPage() {
         <Panel className="lg:col-span-8">
           <PanelHeader
             title="执行趋势"
-            subtitle="按小时聚合，堆叠展示成功与失败"
+            subtitle="按小时统计，堆叠显示成功与失败"
             actions={
               <span className="tnum text-[11px] text-muted">
                 {successTotal} 成功 · {failedTotal} 失败
@@ -318,7 +318,7 @@ export function OverviewPage() {
         <Panel className="lg:col-span-7">
           <PanelHeader
             title="即将分派"
-            subtitle="按 next_assign_ms 排序，已扣减分派提前量"
+            subtitle="按下次分派时间排序"
             actions={
               <Link
                 to="/jobs"
@@ -329,7 +329,7 @@ export function OverviewPage() {
             }
           />
           {upcoming.length === 0 ? (
-            <PanelState compact title="没有待分派的计划" description="所有计划都已停用，或调度已超出有效窗口。" />
+            <PanelState compact title="没有待分派的计划" description="所有计划都已停用，或不在有效期内。" />
           ) : (
             <ul className="divide-y divide-line/70">
               {upcoming.map((job) => {
@@ -399,7 +399,7 @@ export function OverviewPage() {
             }
           />
           {failures.length === 0 ? (
-            <PanelState compact title="没有失败记录" description="最近 24 小时内的执行都成功了。" />
+            <PanelState compact title="没有失败记录" description="最近 24 小时没有失败。" />
           ) : (
             <ul className="divide-y divide-line/70">
               {failures.map((task) => {

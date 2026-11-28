@@ -18,7 +18,7 @@ export function ExecutorsPage() {
   if (error && !data) {
     return (
       <>
-        <PageHeader title="执行器" subtitle="按 executor_code 聚合的执行侧视图。" />
+        <PageHeader title="执行器" subtitle="按执行器编码汇总的运行情况。" />
         <Panel>
           <PanelState
             icon={<CircleSlash className="size-4" />}
@@ -43,7 +43,7 @@ export function ExecutorsPage() {
   if (isLoading || !data) {
     return (
       <>
-        <PageHeader title="执行器" subtitle="按 executor_code 聚合的执行侧视图。" />
+        <PageHeader title="执行器" subtitle="按执行器编码汇总的运行情况。" />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-[200px] rounded-[14px]" />
@@ -69,7 +69,7 @@ export function ExecutorsPage() {
     <>
       <PageHeader
         title="执行器"
-        subtitle="每条计划通过 executor_code 绑定一个执行器族群 · 统计来自最近 24h 执行记录"
+        subtitle="每条计划通过执行器编码绑定一组执行器 · 统计最近 24 小时"
         actions={
           <Badge tone="muted" mono>
             jobx:stream:{"{executor_code}"}
@@ -107,7 +107,7 @@ export function ExecutorsPage() {
           <PanelState
             icon={<Boxes className="size-4" />}
             title="还没有执行器"
-            description="创建一条任务计划并填写执行器编码后，这里会按编码聚合出执行侧视图。"
+            description="创建计划并填写执行器编码后，这里会显示对应的执行情况。"
             action={
               <Link
                 to="/jobs?new=1"

@@ -211,14 +211,16 @@ export function GroupsPage() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse text-left">
+            <table className="w-full min-w-[900px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
-                  <th className="px-4 py-2 font-medium">分组</th>
+                  <th className="col-sticky px-4 py-2 font-medium">分组</th>
                   <th className="px-3 py-2 font-medium">备注</th>
                   <th className="px-3 py-2 font-medium">计划数</th>
                   <th className="px-3 py-2 font-medium">更新时间</th>
-                  <th className="px-4 py-2 text-right font-medium">操作</th>
+                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-medium">
+                    操作
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/70">
@@ -226,7 +228,7 @@ export function GroupsPage() {
                   const count = jobCounts.get(group.id) ?? 0;
                   return (
                     <tr key={group.id} className="group transition-colors hover:bg-sunken/50">
-                      <td className="max-w-[260px] px-4 py-2.5">
+                      <td className="col-sticky max-w-[260px] px-4 py-2.5">
                         <button
                           type="button"
                           onClick={() => openEdit(group)}
@@ -266,7 +268,7 @@ export function GroupsPage() {
                         </div>
                         <div className="text-[10px] text-muted">{formatCompact(group.updateMs)}</div>
                       </td>
-                      <td className="px-4 py-2.5">
+                      <td className="col-sticky-right w-[132px] px-4 py-2.5">
                         <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                           <IconButton label="编辑" onClick={() => openEdit(group)}>
                             <Pencil className="size-3.5" />
@@ -298,7 +300,7 @@ export function GroupsPage() {
         open={editor !== null}
         onClose={() => setEditor(null)}
         title={editor?.mode === "edit" ? "编辑分组" : "新建分组"}
-        subtitle="分组只承担归类，改名字不影响计划与调度"
+        subtitle="分组只用于归类，改名不影响调度"
         width={420}
         footer={
           <div className="flex justify-end gap-2">
@@ -326,7 +328,7 @@ export function GroupsPage() {
               autoFocus
             />
           </Field>
-          <Field label="备注" hint="给人看的说明，可以不填，最多 50 个字">
+          <Field label="备注" hint="说明文字，选填，最多 50 字">
             <Textarea
               value={form.remark}
               onChange={(event) => setForm((prev) => ({ ...prev, remark: event.target.value }))}

@@ -309,7 +309,7 @@ function JobFormDrawerImpl({
               label="执行器编码"
               required
               error={showError("executorCode")}
-              hint="消息发到 jobx:stream:{编码}，只有同编码执行器会订阅"
+              hint="只有编码相同的执行器会收到任务"
             >
               <Input
                 value={form.executorCode}
@@ -329,7 +329,7 @@ function JobFormDrawerImpl({
 
             <Field
               label="分组"
-              hint="只决定列表里归到哪一组，不影响调度节奏"
+              hint="只影响列表归类，不影响调度"
             >
               <Select value={form.groupId} onChange={(event) => set("groupId", event.target.value)}>
                 <option value="">未分组</option>
@@ -504,7 +504,7 @@ function JobFormDrawerImpl({
             <Field
               label="Stream 长度上限"
               error={showError("streamMax")}
-              hint="MAXLEN ~ N，留空用全局默认（10000）"
+              hint="队列最多保留多少条，留空用默认 10000"
             >
               <Input
                 value={form.streamMaxLen}
@@ -539,7 +539,7 @@ function JobFormDrawerImpl({
           <Field
             label="任务保留时长"
             error={showError("expire")}
-            hint="超过这个时长的执行记录会自动清理（按任务创建时间算）；留空表示永久保留"
+            hint="超过这个时长的执行记录会自动清理；留空表示永久保留"
           >
             <div className="flex gap-2">
               <Input
