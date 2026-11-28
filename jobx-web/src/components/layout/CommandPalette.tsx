@@ -67,7 +67,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       },
       {
         id: "mode",
-        label: getDataMode() === "mock" ? "切换到实时接口" : "切换到演示数据",
+        label: getDataMode() === "mock" ? "切换到实时数据" : "切换到演示数据",
         hint: "数据源",
         icon: Database,
         keywords: "mock live 数据源 切换 演示",

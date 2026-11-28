@@ -173,7 +173,7 @@ export function TasksPage() {
                 setKeywordInput(event.target.value);
                 setPage(1);
               }}
-              placeholder="搜索执行 ID 或执行器编码…"
+              placeholder="搜索执行编号或执行器名称…"
               aria-label="搜索执行记录"
               className="h-9 pl-8 text-[12.5px]"
             />
@@ -262,7 +262,7 @@ export function TasksPage() {
             description={
               filtered
                 ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
-                : "调度器还没有分派过任务。"
+                : "还没有分派过任务。"
             }
             action={
               filtered ? (
@@ -388,7 +388,7 @@ export function TasksPage() {
                           )}
                           title={
                             stale
-                              ? "状态长时间没有推进，执行器可能已失联（服务端巡检会按阈值回收）"
+                              ? "状态长时间没有推进，执行器可能已经失联，系统会按设定自动回收"
                               : undefined
                           }
                         >

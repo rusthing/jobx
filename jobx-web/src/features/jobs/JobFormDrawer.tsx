@@ -539,7 +539,7 @@ function JobFormDrawerImpl({
           <Field
             label="任务保留时长"
             error={showError("expire")}
-            hint="超过这个时长的执行记录会被服务端自动清理（按任务创建时刻算）；留空表示永久保留"
+            hint="超过这个时长的执行记录会自动清理（按任务创建时间算）；留空表示永久保留"
           >
             <div className="flex gap-2">
               <Input

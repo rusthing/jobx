@@ -143,7 +143,7 @@ function TaskDetailDrawerImpl({
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px]">#{task.id}</span>
-          <CopyButton value={task.id} label="复制执行 ID" />
+          <CopyButton value={task.id} label="复制执行编号" />
           <span className="text-line-strong">·</span>
           <span className="text-[11px] text-muted">
             {TASK_TYPE_META[task.taskType].label} · {formatRelative(task.assignMs)}
@@ -163,7 +163,7 @@ function TaskDetailDrawerImpl({
               className="mt-1.5 truncate font-mono text-[10.5px] text-muted"
               title={task.executorInstance ?? ""}
             >
-              {task.executorInstance ?? "尚未分配到实例"}
+              {task.executorInstance ?? "尚未分配到执行器"}
             </p>
           </div>
 
@@ -219,7 +219,7 @@ function TaskDetailDrawerImpl({
             </span>
             <span className="font-mono text-[10px] font-normal text-muted">exec_params</span>
           </h3>
-          <CodeBlock value={task.execParams} empty="未传参数" rows={5} />
+          <CodeBlock value={task.execParams} empty="未填写执行参数" rows={5} />
         </section>
 
         <section>
@@ -245,7 +245,7 @@ function TaskDetailDrawerImpl({
             </span>
             <span className="font-mono text-[10.5px] text-ink-soft">
               {task.jobId ?? "--"}
-              {task.jobId && <CopyButton value={task.jobId} label="复制计划 ID" />}
+              {task.jobId && <CopyButton value={task.jobId} label="复制计划编号" />}
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between">

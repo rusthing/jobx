@@ -644,7 +644,7 @@ export const mockJobs = {
 
   async update(input: JobInput): Promise<Job> {
     await delay(160);
-    if (!input.id) throw new ApiError("缺少 id", 400, -1);
+    if (!input.id) throw new ApiError("缺少编号", 400, -1);
     validateInput(input);
     ensureUniqueName(input.name, input.id);
     const index = state.jobs.findIndex((item) => item.id === input.id);
@@ -800,7 +800,7 @@ export const mockGroups = {
 
   async update(input: GroupInput): Promise<Group> {
     await delay(140);
-    if (!input.id) throw new ApiError("缺少 id", 400, -1);
+    if (!input.id) throw new ApiError("缺少编号", 400, -1);
     const index = state.groups.findIndex((item) => item.id === input.id);
     if (index < 0) throw new ApiError("分组不存在", 404, -2);
     const name = input.name.trim();

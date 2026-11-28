@@ -498,7 +498,7 @@ export function JobsPage() {
                           >
                             #{shortId(job.id)}
                           </span>
-                          <CopyButton value={job.id} label="复制 ID" />
+                          <CopyButton value={job.id} label="复制编号" />
                           {job.remark && (
                             <span className="truncate text-[10.5px] text-muted/80">
                               · {job.remark}

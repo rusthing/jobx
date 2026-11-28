@@ -65,7 +65,7 @@ export class ApiError extends Error {
 }
 
 const RESULT_PREFIX: Record<number, string> = {
-  [-1]: "参数不合法：",
+  [-1]: "填写内容不合法：",
   [-2]: "",
   [-3]: "服务处理失败：",
 };
@@ -83,7 +83,7 @@ export function describeApiError(
   if (status === 429) return "请求过于频繁，请稍后重试";
   if (status >= 500) return msg || detail || `服务端异常（HTTP ${status}）`;
 
-  const text = msg || detail || "请求失败";
+  const text = msg || detail || "操作没有成功，请稍后重试";
   return `${RESULT_PREFIX[result ?? 0] ?? ""}${text}`;
 }
 

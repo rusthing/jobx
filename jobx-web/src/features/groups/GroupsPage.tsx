@@ -326,7 +326,7 @@ export function GroupsPage() {
               autoFocus
             />
           </Field>
-          <Field label="备注" hint="给人看的说明，可为空，最多 50 字符（与服务端 @len 一致）">
+          <Field label="备注" hint="给人看的说明，可以不填，最多 50 个字">
             <Textarea
               value={form.remark}
               onChange={(event) => setForm((prev) => ({ ...prev, remark: event.target.value }))}
