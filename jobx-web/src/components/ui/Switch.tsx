@@ -6,12 +6,50 @@ export interface SwitchProps {
   disabled?: boolean;
   label?: string;
   size?: "sm" | "md";
+  /** 开/关文字写在轨道内部；不传则保持纯开关（尺寸与旧版一致）。 */
+  onText?: string;
+  offText?: string;
 }
 
-export function Switch({ checked, onChange, disabled, label, size = "md" }: SwitchProps) {
-  const track = size === "sm" ? "h-[18px] w-[32px]" : "h-5 w-9";
+export function Switch({
+  checked,
+  onChange,
+  disabled,
+  label,
+  size = "md",
+  onText,
+  offText,
+}: SwitchProps) {
+  const withText = onText !== undefined || offText !== undefined;
+  // 有文字时加宽轨道，给滑块让出另一侧的位置；无文字时沿用原尺寸。
+  const track =
+    size === "sm"
+      ? withText
+        ? "h-[20px] w-[56px]"
+        : "h-[18px] w-[32px]"
+      : withText
+        ? "h-6 w-[68px]"
+        : "h-5 w-9";
   const knob = size === "sm" ? "size-3.5" : "size-4";
-  const shift = size === "sm" ? "translate-x-[14px]" : "translate-x-4";
+  const shift =
+    size === "sm"
+      ? withText
+        ? "translate-x-[38px]"
+        : "translate-x-[14px]"
+      : withText
+        ? "translate-x-[48px]"
+        : "translate-x-4";
+  const text = checked ? onText : offText;
+  // 文字始终落在滑块的对侧：开时滑块在右，文字靠左；关时反之。
+  const textInset =
+    size === "sm"
+      ? checked
+        ? "pl-[3px] pr-[18px]"
+        : "pl-[18px] pr-[3px]"
+      : checked
+        ? "pl-[4px] pr-[20px]"
+        : "pl-[20px] pr-[4px]";
+  const textSize = size === "sm" ? "text-[10px]" : "text-[11px]";
 
   return (
     <button
@@ -31,9 +69,21 @@ export function Switch({ checked, onChange, disabled, label, size = "md" }: Swit
         disabled && "cursor-not-allowed opacity-50",
       )}
     >
+      {withText && text && (
+        <span
+          className={cn(
+            "pointer-events-none absolute inset-0 flex items-center justify-center whitespace-nowrap font-medium leading-none",
+            textSize,
+            textInset,
+            checked ? "text-white" : "text-ink-soft",
+          )}
+        >
+          {text}
+        </span>
+      )}
       <span
         className={cn(
-          "ml-[2px] rounded-full bg-white shadow-[0_1px_2px_rgb(25_27_22/0.25)] transition-transform duration-200",
+          "relative z-10 ml-[2px] rounded-full bg-white shadow-[0_1px_2px_rgb(25_27_22/0.25)] transition-transform duration-200",
           knob,
           checked ? shift : "translate-x-0",
         )}

@@ -456,7 +456,7 @@ export function JobsPage() {
             role="region"
             aria-label="任务计划表格，可横向滚动"
           >
-            <table className="w-full min-w-[1080px] border-collapse text-left">
+            <table className="w-full min-w-[1200px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
                   <th className="col-sticky px-4 py-2 font-medium">计划</th>
@@ -464,8 +464,15 @@ export function JobsPage() {
                   <th className="px-3 py-2 font-medium">执行器</th>
                   <th className="px-3 py-2 font-medium">调度</th>
                   <th className="px-3 py-2 text-right font-medium">下次分派</th>
-                  <th className="px-3 py-2 font-medium">状态</th>
-                  <th className="px-4 py-2 text-right font-medium">操作</th>
+                  <th
+                    className="col-sticky-right-offset w-[92px] px-3 py-2 font-medium"
+                    style={{ right: 132 }}
+                  >
+                    状态
+                  </th>
+                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-medium">
+                    操作
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/70">
@@ -547,25 +554,25 @@ export function JobsPage() {
                         )}
                       </td>
 
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            size="sm"
-                            checked={job.enabled}
-                            onChange={() => toggleEnabled(job)}
-                            disabled={
-                              toggleEnabledMutation.isPending &&
-                              toggleEnabledMutation.variables?.id === job.id
-                            }
-                            label={`${job.enabled ? "停用" : "启用"} ${job.name}`}
-                          />
-                          <span className="text-[11px] text-muted">
-                            {job.enabled ? "启用" : "停用"}
-                          </span>
-                        </div>
+                      <td
+                        className="col-sticky-right-offset w-[92px] px-3 py-2.5"
+                        style={{ right: 132 }}
+                      >
+                        <Switch
+                          size="sm"
+                          checked={job.enabled}
+                          onChange={() => toggleEnabled(job)}
+                          disabled={
+                            toggleEnabledMutation.isPending &&
+                            toggleEnabledMutation.variables?.id === job.id
+                          }
+                          label={`${job.enabled ? "停用" : "启用"} ${job.name}`}
+                          onText="启用"
+                          offText="停用"
+                        />
                       </td>
 
-                      <td className="px-4 py-2.5">
+                      <td className="col-sticky-right w-[132px] px-4 py-2.5">
                         <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                           <IconButton
                             label="立即触发"

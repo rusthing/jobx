@@ -293,13 +293,13 @@ export function TasksPage() {
             <table className="w-full min-w-[940px] border-collapse text-left">
               <thead>
                 <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
-                  <th className="col-sticky px-4 py-2 font-medium">状态</th>
-                  <th className="px-3 py-2 font-medium">任务计划</th>
+                  <th className="col-sticky px-3 py-2 font-medium">任务计划</th>
+                  <th className="px-4 py-2 font-medium">状态</th>
                   <th className="px-3 py-2 font-medium">执行器</th>
                   <th className="px-3 py-2 text-right font-medium">分派时间</th>
                   <th className="px-3 py-2 text-right font-medium">执行开始</th>
                   <th className="px-3 py-2 text-right font-medium">耗时</th>
-                  <th className="px-4 py-2" />
+                  <th className="col-sticky-right w-[96px] px-4 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-line/70">
@@ -327,11 +327,7 @@ export function TasksPage() {
                       }}
                       className="cursor-pointer transition-colors hover:bg-sunken/50 focus-visible:bg-sunken/50"
                     >
-                      <td className="col-sticky px-4 py-2.5">
-                        <StatusBadge task={task} />
-                      </td>
-
-                      <td className="max-w-[240px] px-3 py-2.5">
+                      <td className="col-sticky max-w-[240px] px-3 py-2.5">
                         <div className="truncate text-[12.5px] font-medium text-ink">
                           {job?.name ??
                             (task.jobId ? (
@@ -345,6 +341,10 @@ export function TasksPage() {
                           <span className="text-line-strong">·</span>
                           <span>{task.taskType === TASK_TYPE.immediate ? "立即" : "计划"}</span>
                         </div>
+                      </td>
+
+                      <td className="px-4 py-2.5">
+                        <StatusBadge task={task} />
                       </td>
 
                       <td className="px-3 py-2.5">
@@ -404,7 +404,7 @@ export function TasksPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="col-sticky-right w-[96px] px-4 py-2.5 text-right">
                         <IconButton
                           label="查看详情"
                           onClick={(event) => {
