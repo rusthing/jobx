@@ -76,6 +76,7 @@ function taskQuery(query: TaskQuery) {
     executorCode,
     jobId,
     assignAfterMs,
+    assignBeforeMs,
   } = query;
 
   const filters: Record<string, unknown> = {};
@@ -83,9 +84,20 @@ function taskQuery(query: TaskQuery) {
   if (taskType !== undefined) filters.task_type = taskType;
   if (executorCode) filters.executor_code = executorCode;
   if (jobId) filters.job_id = jobId;
-  if (assignAfterMs) {
+  /*
+   * 检索器每个字段只挂一个运算符，所以自定义区间用 `bt` 的两个值槽位表达；
+   * 单边条件仍走 `ge` / `le`，保持原有快选（如「24 小时内」）的请求不变。
+   */
+  if (assignAfterMs && assignBeforeMs) {
+    filters["assign_ms-op"] = "bt";
+    filters["assign_ms-0"] = assignAfterMs;
+    filters["assign_ms-1"] = assignBeforeMs;
+  } else if (assignAfterMs) {
     filters["assign_ms-op"] = "ge";
     filters.assign_ms = assignAfterMs;
+  } else if (assignBeforeMs) {
+    filters["assign_ms-op"] = "le";
+    filters.assign_ms = assignBeforeMs;
   }
 
   const needle = typeof keyword === "string" ? keyword.trim() : "";

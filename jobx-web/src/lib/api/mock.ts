@@ -731,7 +731,8 @@ export const mockTasks = {
         (query.taskType === undefined || task.taskType === query.taskType) &&
         (!query.executorCode || task.executorCode === query.executorCode) &&
         (!query.jobId || task.jobId === query.jobId) &&
-        (!query.assignAfterMs || Number(task.assignMs) >= Number(query.assignAfterMs))
+        (!query.assignAfterMs || Number(task.assignMs) >= Number(query.assignAfterMs)) &&
+        (!query.assignBeforeMs || Number(task.assignMs) <= Number(query.assignBeforeMs))
       );
     });
     return paginate(filtered, query.page, query.size, query.orderBy);

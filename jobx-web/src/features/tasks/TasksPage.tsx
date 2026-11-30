@@ -20,20 +20,28 @@ import {
   type TaskStatus,
   type TaskType,
 } from "@/lib/api";
-import { formatCompact, formatDuration, formatRelative, toMs } from "@/lib/time";
+import {
+  formatCompact,
+  formatDuration,
+  formatRelative,
+  fromDateTimeLocal,
+  toDateTimeLocal,
+  toMs,
+} from "@/lib/time";
 import { isStaleTask } from "@/lib/metrics";
 import { cn, shortId } from "@/lib/utils";
 import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
 const PAGE_SIZE = 25;
 
-type TimeRange = "all" | "1h" | "24h" | "7d";
+type TimeRange = "all" | "1h" | "24h" | "7d" | "custom";
 
 const TIME_RANGES: Array<{ value: TimeRange; label: string; ms?: number }> = [
   { value: "all", label: "全部时间" },
   { value: "1h", label: "1 小时内", ms: 3_600_000 },
   { value: "24h", label: "24 小时内", ms: 24 * 3_600_000 },
   { value: "7d", label: "7 天内", ms: 7 * 24 * 3_600_000 },
+  { value: "custom", label: "自定义" },
 ];
 
 export function TasksPage() {
@@ -52,14 +60,40 @@ export function TasksPage() {
   const [executor, setExecutor] = useState("all");
   const [range, setRange] = useState<TimeRange>("all");
   const [rangeStart, setRangeStart] = useState<number | null>(null);
+  const [rangeEnd, setRangeEnd] = useState<number | null>(null);
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
   const [page, setPage] = useState(1);
   const [auto, setAuto] = useState(true);
   const [selected, setSelected] = useState<Task | null>(null);
 
   const changeRange = (next: TimeRange) => {
     setRange(next);
-    const span = TIME_RANGES.find((item) => item.value === next)?.ms;
-    setRangeStart(span ? Date.now() - span : null);
+    if (next === "custom") {
+      // 从当前快选窗口接着改；查询条件先撤掉，等用户点「应用」再生效，上界留空表示「至今」
+      setCustomStart(toDateTimeLocal(rangeStart));
+      setCustomEnd(toDateTimeLocal(rangeEnd));
+      setRangeStart(null);
+      setRangeEnd(null);
+    } else {
+      const span = TIME_RANGES.find((item) => item.value === next)?.ms;
+      setRangeStart(span ? Date.now() - span : null);
+      setRangeEnd(null);
+    }
+    setPage(1);
+  };
+
+  const applyCustomRange = () => {
+    const start = fromDateTimeLocal(customStart);
+    const rawEnd = fromDateTimeLocal(customEnd);
+    // datetime-local 默认只到分钟；上界补到该分钟最后一秒，避免整分钟的记录被漏掉
+    const end = rawEnd ? String(Number(rawEnd) + 59_999) : null;
+    if (start && end && Number(start) > Number(end)) {
+      toast.error("时间范围无效", "开始时间不能晚于结束时间");
+      return;
+    }
+    setRangeStart(start ? Number(start) : null);
+    setRangeEnd(end ? Number(end) : null);
     setPage(1);
   };
 
@@ -86,11 +120,12 @@ export function TasksPage() {
       executorCode: executor === "all" ? undefined : executor,
       // 时间基准在切换时固定，自动刷新不会让窗口一直向前滑动
       assignAfterMs: rangeStart ? String(rangeStart) : undefined,
+      assignBeforeMs: rangeEnd ? String(rangeEnd) : undefined,
       page,
       size: PAGE_SIZE,
       orderBy: "assign_ms:desc",
     }),
-    [keyword, status, taskType, executor, rangeStart, page],
+    [keyword, status, taskType, executor, rangeStart, rangeEnd, page],
   );
 
   const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, {
@@ -231,6 +266,31 @@ export function TasksPage() {
             onChange={changeRange}
             options={TIME_RANGES.map((item) => ({ value: item.value, label: item.label }))}
           />
+
+          {range === "custom" && (
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="datetime-local"
+                value={customStart}
+                onChange={(event) => setCustomStart(event.target.value)}
+                aria-label="分派时间起始"
+                title="分派时间起始（本地时间）"
+                className="h-9 w-[164px] text-[12px]"
+              />
+              <span className="text-[11px] text-muted">至</span>
+              <Input
+                type="datetime-local"
+                value={customEnd}
+                onChange={(event) => setCustomEnd(event.target.value)}
+                aria-label="分派时间截止"
+                title="分派时间截止（本地时间），留空表示至今"
+                className="h-9 w-[164px] text-[12px]"
+              />
+              <Button size="sm" onClick={applyCustomRange}>
+                应用
+              </Button>
+            </div>
+          )}
         </div>
 
         {error ? (
@@ -274,6 +334,9 @@ export function TasksPage() {
                     setExecutor("all");
                     setRange("all");
                     setRangeStart(null);
+                    setRangeEnd(null);
+                    setCustomStart("");
+                    setCustomEnd("");
                     setKeywordInput("");
                     setPage(1);
                   }}

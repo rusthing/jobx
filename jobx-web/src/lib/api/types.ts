@@ -186,6 +186,8 @@ export interface TaskQuery {
   jobId?: Id;
   /** 分派时间下界（毫秒时间戳字符串），映射到后端 `assign_ms` 的 `ge` 条件 */
   assignAfterMs?: string;
+  /** 分派时间上界（毫秒时间戳字符串），映射到后端 `assign_ms` 的 `le` / `bt` 条件 */
+  assignBeforeMs?: string;
   orderBy?: string;
   page?: number;
   size?: number;

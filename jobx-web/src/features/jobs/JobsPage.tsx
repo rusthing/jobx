@@ -296,35 +296,37 @@ export function JobsPage() {
             />
           </div>
 
-          <Segmented
-            size="sm"
+          <Select
+            aria-label="按启用状态筛选"
             value={enabled}
-            onChange={(value) => {
-              setEnabled(value);
+            onChange={(event) => {
+              setEnabled(event.target.value as EnabledFilter);
               resetPage();
             }}
-            options={[
-              { value: "all", label: "全部" },
-              { value: "enabled", label: "启用" },
-              { value: "disabled", label: "停用" },
-            ]}
-          />
+            className="h-9 w-[108px] text-[12.5px]"
+          >
+            <option value="all">全部状态</option>
+            <option value="enabled">已启用</option>
+            <option value="disabled">已停用</option>
+          </Select>
 
-          <Segmented
-            ariaLabel="按计划类型筛选"
-            value={type}
-            onChange={(value) => {
-              setType(value);
+          <Select
+            aria-label="按计划类型筛选"
+            value={String(type)}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setType(raw === "all" ? "all" : (Number(raw) as JobType));
               resetPage();
             }}
-            options={[
-              { value: "all", label: "全部类型" },
-              ...Object.entries(JOB_TYPE_META).map(([value, meta]) => ({
-                value: Number(value) as JobType,
-                label: meta.label,
-              })),
-            ]}
-          />
+            className="h-9 w-[124px] text-[12.5px]"
+          >
+            <option value="all">全部类型</option>
+            {Object.entries(JOB_TYPE_META).map(([value, meta]) => (
+              <option key={value} value={value}>
+                {meta.label}
+              </option>
+            ))}
+          </Select>
 
           <Select
             value={executor}
