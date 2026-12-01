@@ -120,6 +120,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(buildUrl(path, query), {
       method,
       signal: composed,
+      // 认证走 adm 下发的 HttpOnly Cookie，浏览器只在带凭据时才会自动附带
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...authHeaders(),
