@@ -1,4 +1,6 @@
-use crate::config::{JobxSchedulerConfig, JobxTaskCleanerConfig, JobxTaskReaperConfig};
+use crate::config::{
+    JobxSchedulerConfig, JobxTaskCleanerConfig, JobxTaskReaperConfig, RouteRegistryConfig,
+};
 use arc_swap::ArcSwapOption;
 use idworker::IdWorkerConfig;
 use robotech::db::DbConnConfig;
@@ -73,6 +75,9 @@ pub struct AppConfig {
     pub id_worker: IdWorkerConfig,
     /// redis
     pub redis: RedisConfig,
+    /// 路由清单上报（adm 权限点对账）
+    #[serde(default = "RouteRegistryConfig::default")]
+    pub route_registry: RouteRegistryConfig,
 }
 
 impl AppConfig {

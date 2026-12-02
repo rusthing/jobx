@@ -3,10 +3,71 @@ mod jobx_job_router;
 mod jobx_task_router;
 
 #[cfg(test)]
+mod route_template_tests {
+    use std::collections::BTreeSet;
+
+    /// crud 宏生成的 24 条路由（含 `/count`），三条资源各一份，另加 3 条自定义路由，
+    /// jobx 合计 75 条。清单必须与 `.route(...)` 同源，不能手工维护。
+    const CRUD_ROUTES: [(&str, &str); 24] = [
+        ("", "POST"),
+        ("", "PUT"),
+        ("", "GET"),
+        ("", "DELETE"),
+        ("/{id}", "DELETE"),
+        ("/{id}", "GET"),
+        ("/save", "POST"),
+        ("/upsert", "POST"),
+        ("/sync", "POST"),
+        ("/ex", "GET"),
+        ("/ex/{id}", "GET"),
+        ("/list", "GET"),
+        ("/list-ex", "GET"),
+        ("/page", "GET"),
+        ("/page-ex", "GET"),
+        ("/count", "GET"),
+        ("/search", "GET"),
+        ("/search/{id}", "GET"),
+        ("/search/ex", "GET"),
+        ("/search/ex/{id}", "GET"),
+        ("/search/list", "GET"),
+        ("/search/list-ex", "GET"),
+        ("/search/page", "GET"),
+        ("/search/page-ex", "GET"),
+    ];
+
+    const CUSTOM_ROUTES: [(&str, &str); 3] = [
+        ("/jobx/job/trigger", "POST"),
+        ("/jobx/task/take", "POST"),
+        ("/jobx/overview/summary", "GET"),
+    ];
+
+    #[test]
+    fn route_templates_are_exactly_the_registered_75() {
+        let mut expected = BTreeSet::new();
+        for prefix in ["/jobx/job", "/jobx/task", "/jobx/group"] {
+            for (suffix, method) in CRUD_ROUTES {
+                expected.insert((method.to_string(), format!("{prefix}{suffix}")));
+            }
+        }
+        for (path, method) in CUSTOM_ROUTES {
+            expected.insert((method.to_string(), path.to_string()));
+        }
+
+        let actual: BTreeSet<(String, String)> = robotech::web::collect_route_templates()
+            .into_iter()
+            .map(|(method, path)| (method.to_string(), path.to_string()))
+            .collect();
+
+        assert_eq!(expected.len(), 75, "预期路由数应为 75");
+        assert_eq!(actual, expected, "宏生成的路由模板清单与真实注册不一致");
+    }
+}
+
+#[cfg(test)]
 mod tests {
+    use axum::Router;
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode};
-    use axum::Router;
     use robotech::web::{ROUTER_LAYER_SLICE, ROUTER_SLICE};
     use tower::ServiceExt;
 

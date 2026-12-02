@@ -1,6 +1,6 @@
 use crate::config::{
-    get_jobx_scheduler_config, set_jobx_scheduler_config, JobxSchedulerConfig,
-    JOBX_SCHEDULER_CONFIG_KEY,
+    JOBX_SCHEDULER_CONFIG_KEY, JobxSchedulerConfig, get_jobx_scheduler_config,
+    set_jobx_scheduler_config,
 };
 use crate::svc::JobxJobSvc;
 use config::Value;

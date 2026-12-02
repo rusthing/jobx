@@ -42,7 +42,9 @@ static JOBX_TASK_CLEANER_CONFIG: ArcSwapOption<JobxTaskCleanerConfig> =
 pub fn get_jobx_task_cleaner_config() -> Result<Arc<JobxTaskCleanerConfig>, CfgError> {
     JOBX_TASK_CLEANER_CONFIG
         .load_full()
-        .ok_or(CfgError::NotInit("Jobx task cleaner config not initialized".to_string()))
+        .ok_or(CfgError::NotInit(
+            "Jobx task cleaner config not initialized".to_string(),
+        ))
 }
 
 pub fn set_jobx_task_cleaner_config(config: &JobxTaskCleanerConfig) {

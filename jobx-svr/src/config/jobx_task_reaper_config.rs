@@ -36,9 +36,9 @@ pub const JOBX_TASK_REAPER_CONFIG_KEY: &str = "jobx-task-reaper";
 static JOBX_TASK_REAPER_CONFIG: ArcSwapOption<JobxTaskReaperConfig> = ArcSwapOption::const_empty();
 
 pub fn get_jobx_task_reaper_config() -> Result<Arc<JobxTaskReaperConfig>, CfgError> {
-    JOBX_TASK_REAPER_CONFIG
-        .load_full()
-        .ok_or(CfgError::NotInit("Jobx task reaper config not initialized".to_string()))
+    JOBX_TASK_REAPER_CONFIG.load_full().ok_or(CfgError::NotInit(
+        "Jobx task reaper config not initialized".to_string(),
+    ))
 }
 
 pub fn set_jobx_task_reaper_config(config: &JobxTaskReaperConfig) {

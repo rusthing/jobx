@@ -1,7 +1,9 @@
 use anyhow::anyhow;
 use config::Value;
 use jobx_svr::config::AppConfig;
-use jobx_svr::utils::{setup_jobx_scheduler, setup_jobx_task_cleaner, setup_jobx_task_reaper};
+use jobx_svr::utils::{
+    setup_jobx_scheduler, setup_jobx_task_cleaner, setup_jobx_task_reaper, setup_route_registry,
+};
 use robotech::app::setup_id_worker;
 use robotech::db::setup_db_conn;
 use robotech::macros::{bootstrap, db_migrate, log_call};
@@ -36,6 +38,9 @@ async fn setup(
     setup_jobx_task_reaper(app_config.jobx_task_reaper.clone(), changed);
     setup_jobx_task_cleaner(app_config.jobx_task_cleaner.clone(), changed);
     setup_web_server(app_config.web.clone(), port, old_pid, changed).await?;
+
+    // 路由清单上报只依赖宏注册表与 adm，放在监听端口之后异步执行，不阻塞启动。
+    setup_route_registry(&app_config.route_registry);
 
     Ok(())
 }
