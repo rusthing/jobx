@@ -7,7 +7,7 @@
 //! 网关在快照里看不到新路由时按「未接管」处理，不会因为上报失败而放行受控接口。
 
 use crate::config::RouteRegistryConfig;
-use robotech::web::RouteTemplateMeta;
+use robotech::web::{RouteTemplateMeta, route_metas_version_hash};
 use serde::Serialize;
 use std::time::Duration;
 use tracing::{info, warn};
@@ -20,6 +20,7 @@ struct RouteTemplate<'a> {
     name: &'a str,
     subject: &'a str,
     op_type: &'a str,
+    group: &'a str,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -80,7 +81,7 @@ pub fn setup_route_registry(config: &RouteRegistryConfig) {
 fn build_report<'a>(svc_code: &'a str, routes: &[RouteTemplateMeta]) -> RouteReport<'a> {
     RouteReport {
         svc_code,
-        version_hash: version_hash(routes),
+        version_hash: route_metas_version_hash(routes),
         routes: routes
             .iter()
             .map(|meta| RouteTemplate {
@@ -89,37 +90,10 @@ fn build_report<'a>(svc_code: &'a str, routes: &[RouteTemplateMeta]) -> RouteRep
                 name: meta.name,
                 subject: meta.subject,
                 op_type: meta.op_type,
+                group: meta.group,
             })
             .collect(),
     }
-}
-
-/// 稳定版本摘要：按 `METHOD:模板` 排序后，对整条元数据做 FNV-1a。
-///
-/// 只用于判断清单是否变化，不做安全用途，因此不引入额外哈希依赖。
-pub fn version_hash(routes: &[RouteTemplateMeta]) -> String {
-    let mut sorted: Vec<&RouteTemplateMeta> = routes.iter().collect();
-    sorted.sort_unstable_by_key(|meta| (meta.method, meta.template));
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for meta in sorted {
-        for byte in meta
-            .method
-            .bytes()
-            .chain(b":".iter().copied())
-            .chain(meta.template.bytes())
-            .chain(b"\n".iter().copied())
-            .chain(meta.name.bytes())
-            .chain(b"\n".iter().copied())
-            .chain(meta.subject.bytes())
-            .chain(b"\n".iter().copied())
-            .chain(meta.op_type.bytes())
-            .chain(b"\n".iter().copied())
-        {
-            hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    format!("{hash:016x}")
 }
 
 async fn report_once(
@@ -159,8 +133,23 @@ mod tests {
                 .iter()
                 .all(|route| !route.name.is_empty()
                     && !route.subject.is_empty()
-                    && !route.op_type.is_empty()),
-            "每条路由都必须由宏生成名称/主体/操作类型"
+                    && !route.op_type.is_empty()
+                    && !route.group.is_empty()),
+            "每条路由都必须由宏生成名称/主体/操作类型/分组路径"
+        );
+    }
+
+    #[test]
+    fn 默认分组来自模块路径() {
+        let routes = robotech::web::collect_route_metas();
+        let job_route = routes
+            .iter()
+            .find(|meta| meta.template == "/jobx/job/{id}")
+            .expect("jobx 任务计划路由应存在");
+        assert!(
+            job_route.group.contains("jobx_svr") && job_route.group.contains("jobx_job_router"),
+            "未显式覆盖时应从模块路径推导分组：{}",
+            job_route.group
         );
     }
 
@@ -171,6 +160,7 @@ mod tests {
             name: "测试-查询",
             subject: "测试",
             op_type: "query",
+            group: "外部服务路由/测试",
         }
     }
 
@@ -178,7 +168,13 @@ mod tests {
     fn version_hash_is_order_independent() {
         let a = [meta("GET", "/a"), meta("POST", "/b")];
         let b = [meta("POST", "/b"), meta("GET", "/a")];
-        assert_eq!(version_hash(&a), version_hash(&b));
-        assert_ne!(version_hash(&a), version_hash(&[meta("GET", "/a")]));
+        assert_eq!(
+            route_metas_version_hash(&a),
+            route_metas_version_hash(&b)
+        );
+        assert_ne!(
+            route_metas_version_hash(&a),
+            route_metas_version_hash(&[meta("GET", "/a")])
+        );
     }
 }
