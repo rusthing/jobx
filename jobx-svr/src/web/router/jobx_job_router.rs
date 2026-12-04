@@ -5,7 +5,7 @@
 // 这里只声明路由，不再手工复制框架的 crud 路由表。
 use robotech::macros::router;
 
-#[router(crud, subject = "任务计划", group = "外部服务路由/任务计划", routes [
+#[router(crud, routes [
     ("/jobx/job/trigger", post(trigger)),
     ("/jobx/overview/summary", get(overview_summary)),
 ])]

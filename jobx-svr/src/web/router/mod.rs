@@ -53,9 +53,9 @@ mod route_template_tests {
             expected.insert((method.to_string(), path.to_string()));
         }
 
-        let actual: BTreeSet<(String, String)> = robotech::web::collect_route_templates()
+        let actual: BTreeSet<(String, String)> = robotech::web::collect_route_specs()
             .into_iter()
-            .map(|(method, path)| (method.to_string(), path.to_string()))
+            .map(|spec| (spec.method.to_string(), spec.template.to_string()))
             .collect();
 
         assert_eq!(expected.len(), 75, "预期路由数应为 75");
