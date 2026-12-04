@@ -21,6 +21,7 @@ struct RouteTemplate<'a> {
     subject: &'a str,
     op_type: &'a str,
     group: &'a str,
+    module: &'a str,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -91,6 +92,7 @@ fn build_report<'a>(svc_code: &'a str, routes: &[RouteTemplateMeta]) -> RouteRep
                 subject: meta.subject,
                 op_type: meta.op_type,
                 group: meta.group,
+                module: meta.module,
             })
             .collect(),
     }
@@ -140,17 +142,29 @@ mod tests {
     }
 
     #[test]
-    fn 默认分组来自模块路径() {
+    fn 分组全部显式声明且命中代码目录() {
         let routes = robotech::web::collect_route_metas();
-        let job_route = routes
-            .iter()
-            .find(|meta| meta.template == "/jobx/job/{id}")
-            .expect("jobx 任务计划路由应存在");
-        assert!(
-            job_route.group.contains("jobx_svr") && job_route.group.contains("jobx_job_router"),
-            "未显式覆盖时应从模块路径推导分组：{}",
-            job_route.group
-        );
+        let allowed = [
+            "外部服务路由/任务计划",
+            "外部服务路由/任务记录",
+            "外部服务路由/任务分组",
+        ];
+        for route in &routes {
+            assert!(
+                !route.group.contains("::") && !route.group.contains("jobx_svr"),
+                "分组不得回落模块路径技术名：{} {} -> {}",
+                route.method,
+                route.template,
+                route.group
+            );
+            assert!(
+                allowed.contains(&route.group),
+                "分组必须是已规划的目录路径：{} {} -> {}",
+                route.method,
+                route.template,
+                route.group
+            );
+        }
     }
 
     fn meta(method: &'static str, template: &'static str) -> RouteTemplateMeta {
@@ -161,6 +175,7 @@ mod tests {
             subject: "测试",
             op_type: "query",
             group: "外部服务路由/测试",
+            module: "test::web::router",
         }
     }
 

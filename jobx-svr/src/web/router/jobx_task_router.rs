@@ -5,7 +5,7 @@
 // 与网关注入的身份头约定一致。
 use robotech::macros::router;
 
-#[router(crud, subject = "任务记录", routes [
+#[router(crud, subject = "任务记录", group = "外部服务路由/任务记录", routes [
     ("/jobx/task/take", post(take)),
 ])]
 struct JobxTaskRouter;
