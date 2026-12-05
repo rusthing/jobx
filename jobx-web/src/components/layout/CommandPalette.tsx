@@ -1,102 +1,133 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  Activity,
-  ArrowRight,
-  Boxes,
-  CalendarClock,
-  Database,
-  FolderOpen,
-  LayoutDashboard,
-  Plus,
-  RotateCw,
-  Search,
-} from "lucide-react";
-import { overlayPortalTarget } from "@/components/ui/portal";
+import { ArrowRight, ExternalLink, RotateCw, Search } from "lucide-react";
+import { useAuth } from "@/auth/AuthContext";
+import { buildNavTree, flattenNav, pruneNav } from "@/components/layout/nav";
+import { overlayPortalTarget, useBodyScrollLock, useToast } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
-import { getDataMode, setDataMode } from "@/lib/api";
-import { useAllJobs } from "@/hooks/use-jobs";
-import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock";
-import { useToast } from "@/components/ui/Toast";
 
-interface Action {
+/**
+ * ⌘K / Ctrl+K 命令面板：跳转、动作、搜索一处在手。
+ *
+ * 跳转项按后端菜单动态生成（与侧栏同一棵树，折叠的分组也能直接搜到），
+ * 应用自己再往 `actions` 里塞业务动作（新建 / 切换数据源…）。
+ * 这是 jobx-web 的设计，抽成通用组件后各端共用。
+ */
+export interface PaletteAction {
   id: string;
   label: string;
+  /** 右侧的灰色小字：类型（动作 / 列表）或对象标识 */
   hint?: string;
-  icon: typeof Search;
-  keywords: string;
+  icon: ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
+  /** 额外的匹配关键词（英文 / 别名），不参与展示 */
+  keywords?: string;
   run: () => void;
 }
 
-export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CommandPalette({
+  open,
+  onClose,
+  actions = [],
+  brand = "命令面板",
+  refresh = true,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** 应用自有的动作，排在菜单跳转项之前 */
+  actions?: PaletteAction[];
+  /** 底栏右侧的应用名 */
+  brand?: string;
+  /** 是否提供「刷新全部数据」内置动作 */
+  refresh?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const toast = useToast();
   const queryClient = useQueryClient();
-  const { data: jobs } = useAllJobs();
+  const toast = useToast();
+  const { authz } = useAuth();
+  useBodyScrollLock(open);
 
-  const actions = useMemo<Action[]>(() => {
-    const go = (to: string) => () => {
-      navigate(to);
-      onClose();
-    };
+  const menus = authz?.menus ?? [];
 
-    const base: Action[] = [
-      { id: "overview", label: "调度总览", hint: "总览", icon: LayoutDashboard, keywords: "overview dashboard 总览 首页", run: go("/") },
-      { id: "jobs", label: "任务计划", hint: "列表", icon: CalendarClock, keywords: "jobs 计划 任务 cron", run: go("/jobs") },
-      { id: "new-job", label: "新建任务计划", hint: "动作", icon: Plus, keywords: "new create 新建 创建 计划", run: go("/jobs?new=1") },
-      { id: "groups", label: "计划分组", hint: "管理", icon: FolderOpen, keywords: "group 分组 归类 目录", run: go("/groups") },
-      { id: "new-group", label: "新建分组", hint: "动作", icon: Plus, keywords: "new create 新建 创建 分组", run: go("/groups?new=1") },
-      { id: "tasks", label: "执行记录", hint: "列表", icon: Activity, keywords: "tasks 执行 记录 日志", run: go("/tasks") },
-      { id: "executors", label: "执行器", hint: "列表", icon: Boxes, keywords: "executor 执行器 worker", run: go("/executors") },
-      {
-        id: "refresh",
-        label: "刷新全部数据",
-        hint: "动作",
-        icon: RotateCw,
-        keywords: "refresh 刷新 重载",
+  /** 站内可跳转的菜单项：外链 / 未登记组件的菜单不进面板 */
+  const navActions = useMemo<PaletteAction[]>(() => {
+    const tree = pruneNav(buildNavTree(menus.filter((menu) => menu.linkType === 1)));
+    return flattenNav(tree)
+      .filter((node) => node.navigable)
+      .map((node) => ({
+        id: `nav:${node.id}`,
+        label: node.label,
+        hint: node.trail.length > 0 ? node.trail.join(" / ") : "菜单",
+        icon: node.icon,
+        keywords: `${node.label} ${node.path} ${node.trail.join(" ")}`,
         run: () => {
-          void queryClient.invalidateQueries();
-          toast.success("已触发刷新");
+          navigate(node.path);
           onClose();
         },
-      },
-      {
-        id: "mode",
-        label: getDataMode() === "mock" ? "切换到实时数据" : "切换到演示数据",
-        hint: "数据源",
-        icon: Database,
-        keywords: "mock live 数据源 切换 演示",
+      }));
+  }, [menus, navigate, onClose]);
+
+  const externalLinks = useMemo<PaletteAction[]>(() => {
+    const tree = pruneNav(buildNavTree(menus.filter((menu) => menu.linkType !== 1)));
+    return flattenNav(tree)
+      .filter((node) => node.navigable)
+      .map((node) => ({
+        id: `ext:${node.id}`,
+        label: node.label,
+        hint: "外链",
+        icon: ExternalLink,
+        keywords: `${node.label} ${node.path}`,
         run: () => {
-          setDataMode(getDataMode() === "mock" ? "live" : "mock");
+          window.open(node.path, "_blank", "noopener,noreferrer");
           onClose();
         },
-      },
-    ];
+      }));
+  }, [menus, onClose]);
 
-    const jobActions: Action[] = (jobs ?? []).map((job) => ({
-      id: `job-${job.id}`,
-      label: job.name,
-      hint: job.executorCode,
-      icon: CalendarClock,
-      keywords: `${job.name} ${job.executorCode} ${job.cron ?? ""}`,
-      run: go(`/jobs?job=${job.id}`),
-    }));
+  const refreshAction = useMemo<PaletteAction[]>(
+    () =>
+      refresh
+        ? [
+            {
+              id: "__refresh",
+              label: "刷新全部数据",
+              hint: "动作",
+              icon: RotateCw,
+              keywords: "refresh 刷新 重载",
+              run: () => {
+                void queryClient.invalidateQueries();
+                toast.success("已触发刷新", "所有列表将在后台重新拉取");
+                onClose();
+              },
+            },
+          ]
+        : [],
+    [refresh, queryClient, toast, onClose],
+  );
 
-    return [...base, ...jobActions];
-  }, [jobs, navigate, onClose, queryClient, toast]);
+  const all = useMemo(() => {
+    const seen = new Set<string>();
+    return [...actions, ...refreshAction, ...navActions, ...externalLinks].filter((action) => {
+      if (seen.has(action.id)) return false;
+      seen.add(action.id);
+      return true;
+    });
+  }, [actions, refreshAction, navActions, externalLinks]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return actions.slice(0, 8);
-    return actions
-      .filter((action) => `${action.label} ${action.keywords}`.toLowerCase().includes(needle))
+    if (!needle) return all.slice(0, 9);
+    return all
+      .filter((action) =>
+        `${action.label} ${action.keywords ?? ""} ${action.hint ?? ""}`.toLowerCase().includes(needle),
+      )
       .slice(0, 9);
-  }, [actions, query]);
+  }, [all, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -110,8 +141,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setCursor(0);
   }, [query]);
 
-  useBodyScrollLock(open);
-
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -124,8 +153,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   if (!open) return null;
 
   const runAt = (index: number) => {
-    const action = filtered[index];
-    if (action) action.run();
+    filtered[index]?.run();
   };
 
   return createPortal(
@@ -138,7 +166,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         className="relative w-full max-w-[560px] animate-rise overflow-hidden rounded-[14px] border border-line bg-surface shadow-float"
       >
         <div className="flex items-center gap-2.5 border-b border-line px-3.5">
-          <Search className="size-4 text-muted" />
+          <Search size={16} className="text-muted" />
           <input
             ref={inputRef}
             value={query}
@@ -155,7 +183,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 runAt(cursor);
               }
             }}
-            placeholder="跳转页面、打开计划、切换数据源…"
+            placeholder="跳转页面、执行动作…"
             className="h-11 flex-1 bg-transparent text-[13.5px] text-ink placeholder:text-muted/70 focus:outline-none"
           />
           <kbd className="rounded border border-line bg-sunken px-1.5 py-0.5 font-mono text-[10px] text-muted">
@@ -175,18 +203,21 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 onClick={() => runAt(index)}
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors",
-                  index === cursor ? "bg-accent-soft text-accent-strong" : "text-ink-soft",
+                  index === cursor ? "bg-accent-soft text-accent-strong" : "text-ink-soft hover:bg-sunken",
                 )}
               >
                 <action.icon
-                  className={cn("size-4 shrink-0", index === cursor ? "text-accent" : "text-muted")}
+                  size={16}
                   strokeWidth={1.8}
+                  className={cn("shrink-0", index === cursor ? "text-accent" : "text-muted")}
                 />
                 <span className="min-w-0 flex-1 truncate text-[13px]">{action.label}</span>
                 {action.hint && (
-                  <span className="shrink-0 font-mono text-[10.5px] text-muted">{action.hint}</span>
+                  <span className="max-w-[220px] shrink-0 truncate font-mono text-[10.5px] text-muted">
+                    {action.hint}
+                  </span>
                 )}
-                {index === cursor && <ArrowRight className="size-3 text-accent/70" />}
+                {index === cursor && <ArrowRight size={12} className="text-accent/70" />}
               </button>
             ))
           )}
@@ -195,7 +226,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         <div className="flex items-center gap-3 border-t border-line bg-sunken/60 px-3.5 py-1.5 text-[10.5px] text-muted">
           <span>↑↓ 选择</span>
           <span>↵ 执行</span>
-          <span className="ml-auto font-mono">JobX</span>
+          <span className="ml-auto font-mono">{brand}</span>
         </div>
       </div>
     </div>,

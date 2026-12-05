@@ -77,3 +77,14 @@ export function groupBy<T, K extends string | number>(
   }
   return map;
 }
+
+/** 毫秒时间戳 → `YYYY-MM-DD HH:mm:ss`；空值 / 非法值显示 `--`（个人中心用） */
+export function formatMs(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "--";
+  const ms = Number(value);
+  if (!Number.isFinite(ms) || ms <= 0) return "--";
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) return "--";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}

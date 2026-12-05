@@ -195,9 +195,9 @@ export interface TaskQuery {
 
 export const JOB_TYPE_META: Record<
   JobType,
-  { label: string; short: string; desc: string; tone: "accent" | "info" | "violet" | "muted" }
+  { label: string; short: string; desc: string; tone: "accent" | "info" | "violet" | "neutral" }
 > = {
-  0: { label: "手动分派", short: "手动", desc: "仅在手动触发时执行", tone: "muted" },
+  0: { label: "手动分派", short: "手动", desc: "仅在手动触发时执行", tone: "neutral" },
   1: { label: "Cron 表达式", short: "Cron", desc: "按 cron 表达式定时执行", tone: "accent" },
   2: { label: "固定延迟", short: "延迟", desc: "上一次结束后间隔固定时长再执行", tone: "info" },
   3: { label: "固定频率", short: "频率", desc: "按固定频率周期性执行", tone: "violet" },
@@ -205,12 +205,12 @@ export const JOB_TYPE_META: Record<
 
 export const TASK_STATUS_META: Record<
   TaskStatus,
-  { label: string; tone: "info" | "success" | "danger" | "muted" }
+  { label: string; tone: "info" | "success" | "danger" | "neutral" }
 > = {
   0: { label: "运行中", tone: "info" },
   1: { label: "成功", tone: "success" },
   2: { label: "失败", tone: "danger" },
-  3: { label: "跳过", tone: "muted" },
+  3: { label: "跳过", tone: "neutral" },
 };
 
 export const TASK_TYPE_META: Record<TaskType, { label: string }> = {

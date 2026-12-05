@@ -11,15 +11,9 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { PageHeader } from "@/components/page";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
-import { Button, IconButton } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/Field";
-import { Segmented, Switch } from "@/components/ui/Switch";
-import { Badge } from "@/components/ui/Badge";
-import { CopyButton } from "@/components/ui/CopyButton";
-import { ConfirmDialog } from "@/components/ui/Drawer";
-import { useToast } from "@/components/ui/Toast";
+import { Badge, Button, CopyButton, IconButton, Input, PageHeader, Panel, PanelState, Select, Skeleton, Switch } from "@/components/ui/primitives";
+import { OptionButtons } from "@/components/ui/OptionButtons";
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
 import {
   useAllJobs,
@@ -79,7 +73,7 @@ export function JobsPage() {
   };
 
   const [editor, setEditor] = useState<Editor>(null);
-  const [deleting, setDeleting] = useState<Job | null>(null);
+  const confirm = useConfirm();
 
   const query = useMemo(
     () => ({
@@ -209,17 +203,23 @@ export function JobsPage() {
     });
   };
 
-  const confirmDelete = () => {
-    if (!deleting) return;
-    remove.mutate(deleting.id, {
-      onSuccess: () => {
-        toast.success("计划已删除", deleting.name);
-        setDeleting(null);
-      },
-      onError: (mutationError) => {
-        toast.error("删除失败", mutationError.message);
-        setDeleting(null);
-      },
+  // adm-web 的确认流程：confirm() 关掉对话框后再发请求，结果用 toast 回报
+  const askDelete = async (job: Job) => {
+    const ok = await confirm({
+      title: `删除计划「${job.name}」？`,
+      description: (
+        <>
+          服务端外键为 <code className="font-mono text-[11px]">on delete restrict</code>，
+          若该计划已产生执行记录，删除会被拒绝 —— 那种情况下更合适的做法是停用。
+        </>
+      ),
+      confirmText: "删除",
+      tone: "danger",
+    });
+    if (!ok) return;
+    remove.mutate(job.id, {
+      onSuccess: () => toast.success("计划已删除", job.name),
+      onError: (mutationError) => toast.error("删除失败", mutationError.message),
     });
   };
 
@@ -281,7 +281,7 @@ export function JobsPage() {
       />
 
       <Panel className="overflow-hidden">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -303,7 +303,7 @@ export function JobsPage() {
               setEnabled(event.target.value as EnabledFilter);
               resetPage();
             }}
-            className="h-9 w-[108px] text-[12.5px]"
+            className="h-9 shrink-0 basis-[108px] text-[12.5px]"
           >
             <option value="all">全部状态</option>
             <option value="enabled">已启用</option>
@@ -318,7 +318,7 @@ export function JobsPage() {
               setType(raw === "all" ? "all" : (Number(raw) as JobType));
               resetPage();
             }}
-            className="h-9 w-[124px] text-[12.5px]"
+            className="h-9 shrink-0 basis-[124px] text-[12.5px]"
           >
             <option value="all">全部类型</option>
             {Object.entries(JOB_TYPE_META).map(([value, meta]) => (
@@ -334,7 +334,7 @@ export function JobsPage() {
               setExecutor(event.target.value);
               resetPage();
             }}
-            className="h-9 w-[142px] font-mono text-[12px]"
+            className="h-9 shrink-0 basis-[142px] font-mono text-[12px]"
           >
             <option value="all">全部执行器</option>
             {executors.map((code) => (
@@ -350,7 +350,7 @@ export function JobsPage() {
               setGroup(event.target.value);
               resetPage();
             }}
-            className="h-9 w-[132px] text-[12.5px]"
+            className="h-9 shrink-0 basis-[132px] text-[12.5px]"
             title="按分组筛选（只筛具体分组；未归组的计划在「全部」里）"
           >
             <option value="all">全部分组</option>
@@ -361,7 +361,7 @@ export function JobsPage() {
             ))}
           </Select>
 
-          <Segmented
+          <OptionButtons
             ariaLabel="按创建时间筛选"
             value={range}
             onChange={changeRange}
@@ -518,7 +518,7 @@ export function JobsPage() {
 
                       <td className="max-w-[120px] px-3 py-2.5">
                         {job.groupId ? (
-                          <Badge tone="muted" className="max-w-full">
+                          <Badge tone="neutral" className="max-w-full">
                             <Folder className="size-2.5 shrink-0 opacity-70" />
                             <span className="truncate">
                               {/* 分组被删掉时后端外键会拦住，取不到名字说明数据在别处被改过，直接露 ID */}
@@ -586,7 +586,7 @@ export function JobsPage() {
                           <IconButton label="编辑" onClick={() => openEdit(job)}>
                             <Pencil className="size-3.5" />
                           </IconButton>
-                          <IconButton label="删除" tone="danger" onClick={() => setDeleting(job)}>
+                          <IconButton label="删除" tone="danger" onClick={() => void askDelete(job)}>
                             <Trash2 className="size-3.5" />
                           </IconButton>
                         </div>
@@ -631,7 +631,7 @@ export function JobsPage() {
       </Panel>
 
       <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
-        <Badge tone="muted" mono>
+        <Badge tone="neutral" mono>
           next_assign_ms
         </Badge>
         由调度器按 cron / 间隔与有效窗口计算；停用或手动分派的计划该字段为空。
@@ -646,21 +646,6 @@ export function JobsPage() {
         onClose={closeEditor}
         onSubmit={submitEditor}
         onTrigger={triggerEditor}
-      />
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title={`删除计划「${deleting?.name ?? ""}」？`}
-        description={
-          <>
-            服务端外键为 <code className="font-mono text-[11px]">on delete restrict</code>，
-            若该计划已产生执行记录，删除会被拒绝 —— 那种情况下更合适的做法是停用。
-          </>
-        }
-        confirmText="删除"
-        loading={remove.isPending}
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleting(null)}
       />
     </>
   );

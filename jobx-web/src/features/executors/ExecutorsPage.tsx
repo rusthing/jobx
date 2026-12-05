@@ -1,9 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Boxes, CircleSlash, Cpu, Gauge, Timer, Zap } from "lucide-react";
-import { PageHeader, StatCard } from "@/components/page";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, Button, PageHeader, Panel, PanelState, Skeleton, StatCard } from "@/components/ui/primitives";
 import { ActivityStrip } from "@/components/charts";
 import { useOverview } from "@/hooks/use-overview";
 import { useNow } from "@/hooks/use-now";
@@ -71,7 +68,7 @@ export function ExecutorsPage() {
         title="执行器"
         subtitle="每条计划通过执行器编码绑定一组执行器 · 统计最近 24 小时"
         actions={
-          <Badge tone="muted" mono>
+          <Badge tone="neutral" mono>
             jobx:stream:{"{executor_code}"}
           </Badge>
         }

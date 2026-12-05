@@ -2,12 +2,12 @@
 
 JobX 调度控制台的浏览器端。面向的是**正在值班的人**：他需要一眼看出「哪些计划还活着、下一次分派在几秒后、刚才那条为什么失败」，而不是先读一份 API 文档。
 
-它只跟 `jobx-svr` 的 REST 接口说话，不引入任何中间层。
+它只跟两个后端说话：业务数据走 `jobx-svr`，登录 / 权限 / 菜单走 `adm-svr`（与 adm-web 同一套认证与动态菜单）。
 
 ```
-jobx-svr (:9001)  ──HTTP──▶  jobx-web
-   /jobx/job/*        计划 CRUD + 手动触发
-   /jobx/task/*       执行记录
+jobx-svr (:9001)  ──HTTP──▶  jobx-web  ◀──HTTP──  adm-svr (:9007)
+   /jobx/job/*        计划 CRUD + 手动触发              /adm/auth/me        登录态 + 角色 + 权限 URN + 菜单
+   /jobx/task/*       执行记录                             /adm/user/*         个人资料、改密码
 ```
 
 ## 快速开始
@@ -28,6 +28,20 @@ PROXY 目标不同时：VITE_PROXY_TARGET=http://10.0.0.7:9001 pnpm dev
 ```
 
 顶栏右侧的数据源开关随时可以切回演示数据；选择记在 `localStorage`，切换时会清空查询缓存，不会把两边的数据混在一起。
+
+### 登录、权限与动态菜单
+
+认证与菜单由 `adm-svr` 提供，结构和 adm-web 完全一致（`lib/auth-core.ts`、`auth/`、`components/layout/nav.ts` 都从那边同步）：
+
+| 变量 | 作用 |
+| --- | --- |
+| `VITE_AUTH_BASE` | 认证接口前缀；`.env.development` / `.env.production` 均为 `/adm-rs-svr`。开发期 Vite 反代到 `VITE_ADM_PROXY_TARGET`（默认 `127.0.0.1:9007`）并剥掉前缀 |
+| `VITE_AUTH_MODE=disabled` | 开发免登录：不弹登录页，`X-User-Id` 固定为 `0`，权限仍从 `/adm/auth/me` 拉 |
+
+- 菜单**不再是前端写死的路由表**：`App.tsx` 按 `/adm/auth/me` 下发的 `menus` 生成侧边栏与路由，页面组件在 `pages/registry.ts` 里按菜单的 `component` 字段登记；菜单的增删改、排序、图标都在 adm 的菜单管理里做。种子数据见 `jobx/data/menu.jsonl`（5 个扁平菜单：overview / jobs / groups / tasks / executors）。
+- 页面级权限走 `pages/registry.ts` 的 `PAGE_PERMS`：任务计划 `GET:/jobx/job`、计划分组 `GET:/jobx/group`、执行记录 `GET:/jobx/task`，按 URN 前缀匹配；没有权限时渲染「没有访问权限」而不是白屏。路由 URN 见 `jobx/data/route.jsonl`。
+- **兜底**：只有「演示数据模式 + adm-svr 不可达」同时成立时，才退回内置菜单（`components/layout/builtin-menus.ts`，与种子数据一致）并给这几页的演示权限，顶栏会出现黄色提示条说明菜单不是后端下发的；live 模式与生产一律以 adm 下发为准，不回退。
+- `authz` 缓存 key 与 adm-web 共用（`adm.auth.authz`），同一浏览器登录另一应用后刷新即可拿到新菜单。
 
 ```bash
 pnpm build        # 产出 dist/；生产口径写在 .env.production
@@ -62,6 +76,12 @@ location /jobx-web/ {
 
 location /jobx-svr/ {
     proxy_pass http://127.0.0.1:9001/;            # 末尾斜杠必须有，见下
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+}
+
+location /adm-rs-svr/ {                           # 登录 / 权限 / 菜单，与 VITE_AUTH_BASE 一致
+    proxy_pass http://127.0.0.1:9007/;            # 同样剥掉前缀，后端看到 /adm/auth/me
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
 }
@@ -104,7 +124,7 @@ allowed-headers = ["Content-Type", "X-User-Id"]
 ## 接口约定（照抄后端，不猜）
 
 - 响应统一是 `Ro<T>`：`result` 为 `1` 成功、`-1` 参数错、`-2` 警告、`-3` 失败，业务数据在 `extra`。`http.ts` 统一拆包，非 1 一律抛 `ApiError`；401/403 映射成会话失效/无权限，`-1`/`-3` 在服务端 `msg` 前加固定前缀，缺字段时才退回 `detail`。
-- 每个请求必须带 `X-User-Id`（服务端 `get_current_user_id` 按 u64 解析，缺了/非法直接 400）。顶栏「操作人」只允许 u64 范围内的数字，写入 `creater_id` / `updater_id`。
+- 每个请求必须带 `X-User-Id`（服务端 `get_current_user_id` 按 u64 解析，缺了/非法直接 400）。值来自登录会话里的账号 ID（免登录模式下固定 `0`），写入 `creater_id` / `updater_id`，界面上不再手填。
 - 所有 `u64`（雪花 ID、毫秒时间戳）在 JSON 里是**字符串**——19 位超过 `Number.MAX_SAFE_INTEGER`，前端全程按字符串处理，只在展示时格式化。
 - 分页参数是 `_page`（从 1 起）/ `_size` / `_keyword` / `_orderBy`（`字段:asc|desc`，字段用数据库列名，如 `next_assign_ms:asc`）；响应是 `PageRx`：`{ pageNum, total, list }`。前端始终以响应里的 `pageNum` 和 `total` 夹取页码，删除/轮询导致越界时自动回到最后一页。
 - 过滤字段按 Bean Searcher 语法直传：等值 `field=value`，模糊 `field-op=ct`，范围 `field-op=ge`。时间范围在 UI 上是「24 小时 / 7 天 / 30 天」，请求时翻译成 `create_ms-op=ge`（计划）或 `assign_ms-op=ge`（执行记录）。
@@ -126,28 +146,36 @@ allowed-headers = ["Content-Type", "X-User-Id"]
 
 ```
 src/
+├── App.tsx          # 菜单驱动路由：authz.menus → 侧边栏 + 路由（与 adm-web 同构）
 ├── lib/
 │   ├── api/         # types（契约）/ http（Ro + X-User-Id）/ live / mock / index（模式切换）
+│   ├── adm-api.ts   # 访问 adm：/me、改密码、个人资料
+│   ├── auth-core.ts # auth-storage.ts # 登录态、authz 缓存（与 adm-web 同一份）
+│   ├── types.ts     # Ro / PageRx / AdmMenuVo / Authz 等认证侧类型
 │   ├── cron.ts      # 解析、next runs、中文描述
 │   ├── metrics.ts   # 总览聚合（纯函数）
 │   ├── time.ts      # 时间与时长格式化
 │   └── utils.ts
+├── auth/            # AuthContext（登录 / authz 查询 / 演示兜底）/ RequireAuth / perm（URN 前缀匹配）
 ├── hooks/           # react-query 封装、useNow、防抖
 ├── components/
-│   ├── ui/          # Button / Field / Switch / Badge / Panel / Drawer / Toast…
-│   ├── layout/      # AppShell / Sidebar / Topbar / CommandPalette
+│   ├── ui/          # primitives（Button/Field/Switch/Badge/Panel/Skeleton/StatCard…）/ overlay（Drawer/Toast/Confirm）/ OptionButtons
+│   ├── layout/      # AppShell / nav（菜单树 + 图标）/ CommandPalette（⌘K）/ builtin-menus / data-mode
 │   ├── charts.tsx   # Sparkline / TrendChart / ActivityStrip（手写 SVG，无图表库）
 │   └── domain.tsx   # 类型徽标、执行器 chip、调度节奏
+├── pages/           # registry（菜单 component → 页面 + 页面权限）/ LoginPage / NotFoundPage
 └── features/        # overview / jobs / groups / tasks / executors
 ```
 
+`components/ui`、`components/layout`、`auth`、`lib/auth-*.ts` 与 `styles.css` 都从 adm-web 同步过来（作用域类名换成 `jobx-*`），改公共组件先改 adm-web 再同步到这里，不要在 jobx 单独分叉。
+
 展示口径统一在 `src/lib/time.ts`、`src/lib/utils.ts` 和 `src/components/domain.tsx`：空值一律 `--`（不用破折号/空字符串），长 ID 列表内截断并保留完整 `title`，毫秒时间戳按本地时区展示，负数耗时不出负数，24h 成功率在没有已完成样本时显示 `--` 而不是 100%。表格横向滚动时首列固定，键盘用户 Tab 到行后按 Enter/Space 打开详情。
 
-技术栈：React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query。没有 UI 组件库和图表库——面板、抽屉、堆叠柱、命令面板都是本项目自己的代码，样式令牌集中在 `styles.css` 的 `@theme` 里。
+技术栈：React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query + Module Federation（远程模块名 `jobx-web`，暴露 `./jobx-app`，可被 adm-web 宿主加载）。没有 UI 组件库和图表库——面板、抽屉、堆叠柱、命令面板都是与 adm-web 共用的自有代码，样式令牌集中在 `styles.css` 的 `@theme` 里。
 
 ## 已知边界
 
 - 统计是**浏览器侧聚合**（最近 1200 条执行记录）。后端没有统计接口，界面如实标注口径，不把样本当全量。
-- 没有登录页：`jobx-svr` 本身没有登录/签发 token 的接口，`X-User-Id` 由使用者自己填，适合内网运维台。请求层已预留统一鉴权：若网关注入 `jobx.auth-token`（sessionStorage 或 localStorage），会自动带 `Authorization: Bearer ...`；收到 401 会清掉该 token 并提示「登录状态已失效」。接入真正的登录服务时替换 `getOperatorId()` / token 写入即可，不需要再改页面。
+- 登录、权限、菜单全部依赖 adm-svr：它不可达时 live 模式会停在「权限加载失败」重试页，只有演示数据模式能靠内置菜单继续浏览（见上）。`jobx-svr` 自身仍按 `X-User-Id` 信任头部，真正的鉴权在网关 / adm 侧完成，这一点与 adm-web 一致。
 - 移动端没有侧边栏，改为顶栏下方的横向页面导航；表格右侧操作区与分页按钮在窄屏下保持 36–44px 的触控高度，首列固定便于横向滑动时定位计划。
 - 轮询而非推送。执行记录页 5s、其余 15s，页面隐藏时 `useNow` 停表、React Query 自动暂停。

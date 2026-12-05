@@ -1,4 +1,5 @@
 import { Boxes, Clock3, Zap } from "lucide-react";
+import { Badge } from "@/components/ui/primitives";
 import {
   JOB_TYPE,
   JOB_TYPE_META,
@@ -11,7 +12,6 @@ import {
 import { cn } from "@/lib/utils";
 import { describeCron } from "@/lib/cron";
 import { formatDuration, toMs } from "@/lib/time";
-import { Badge } from "@/components/ui/Badge";
 
 export function JobTypeBadge({ type, short }: { type: JobType; short?: boolean }) {
   const meta = JOB_TYPE_META[type];
@@ -91,7 +91,7 @@ export function ScheduleText({ job, dense }: { job: Job; dense?: boolean }) {
 
   if (job.intervalDuration) {
     return (
-      <Badge tone="muted" mono>
+      <Badge tone="neutral" mono>
         <Clock3 className="size-2.5" />
         {formatDuration(job.intervalDuration)}
       </Badge>

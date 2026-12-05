@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleSlash, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { PageHeader } from "@/components/page";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
-import { Button, IconButton } from "@/components/ui/Button";
-import { Input, Textarea, Field } from "@/components/ui/Field";
-import { ConfirmDialog, Drawer } from "@/components/ui/Drawer";
-import { useToast } from "@/components/ui/Toast";
+import { Button, Field, IconButton, Input, PageHeader, Panel, PanelState, Skeleton, Textarea } from "@/components/ui/primitives";
+import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { setDataMode, type Group } from "@/lib/api";
@@ -36,7 +32,7 @@ export function GroupsPage() {
   const [keywordInput, setKeywordInput] = useState("");
   const [editor, setEditor] = useState<Editor>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [deleting, setDeleting] = useState<Group | null>(null);
+  const confirm = useConfirm();
 
   const { data, isLoading, error, refetch } = useAllGroups();
   const allJobs = useAllJobs();
@@ -113,17 +109,23 @@ export function GroupsPage() {
     });
   };
 
-  const confirmDelete = () => {
-    if (!deleting) return;
-    remove.mutate(deleting.id, {
-      onSuccess: () => {
-        toast.success("分组已删除", deleting.name);
-        setDeleting(null);
-      },
-      onError: (mutationError) => {
-        toast.error("删除失败", mutationError.message);
-        setDeleting(null);
-      },
+  // adm-web 的确认流程：confirm() 关掉对话框后再发请求，结果用 toast 回报
+  const askDelete = async (group: Group) => {
+    const ok = await confirm({
+      title: `删除分组「${group.name}」？`,
+      description: (
+        <>
+          服务端外键为 <code className="font-mono text-[11px]">on delete restrict</code>，
+          若该分组下仍有计划，删除会被拒绝。
+        </>
+      ),
+      confirmText: "删除",
+      tone: "danger",
+    });
+    if (!ok) return;
+    remove.mutate(group.id, {
+      onSuccess: () => toast.success("分组已删除", group.name),
+      onError: (mutationError) => toast.error("删除失败", mutationError.message),
     });
   };
 
@@ -149,7 +151,7 @@ export function GroupsPage() {
       />
 
       <Panel className="overflow-hidden">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -276,7 +278,7 @@ export function GroupsPage() {
                           <IconButton
                             label="删除"
                             tone="danger"
-                            onClick={() => setDeleting(group)}
+                            onClick={() => void askDelete(group)}
                           >
                             <Trash2 className="size-3.5" />
                           </IconButton>
@@ -300,8 +302,8 @@ export function GroupsPage() {
         open={editor !== null}
         onClose={() => setEditor(null)}
         title={editor?.mode === "edit" ? "编辑分组" : "新建分组"}
-        subtitle="分组只用于归类，改名不影响调度"
-        width={420}
+        description="分组只用于归类，改名不影响调度"
+        width="w-full max-w-[420px]"
         footer={
           <div className="flex justify-end gap-2">
             <Button size="sm" onClick={() => setEditor(null)}>
@@ -339,21 +341,6 @@ export function GroupsPage() {
           </Field>
         </div>
       </Drawer>
-
-      <ConfirmDialog
-        open={deleting !== null}
-        title={`删除分组「${deleting?.name ?? ""}」？`}
-        description={
-          <>
-            服务端外键为 <code className="font-mono text-[11px]">on delete restrict</code>，
-            若该分组下仍有计划，删除会被拒绝。
-          </>
-        }
-        confirmText="删除"
-        loading={remove.isPending}
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleting(null)}
-      />
     </>
   );
 }

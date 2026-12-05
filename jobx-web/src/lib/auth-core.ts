@@ -58,6 +58,8 @@ export interface AuthSession {
   name: string;
   nickName?: string;
   loginPswdDefault: boolean;
+  /** 当前账号是否已设置审核口令 */
+  auditPswdSet: boolean;
   loginLogId: string;
 }
 
@@ -70,6 +72,8 @@ const DEV_SESSION: AuthSession = {
   name: "system",
   nickName: "系统账号",
   loginPswdDefault: false,
+  // 开发免登录没有真实账号，固定视为已设置，避免顶部一直挂着未设置提示。
+  auditPswdSet: true,
   loginLogId: "0",
 };
 
@@ -156,11 +160,9 @@ export function handleUnauthorized(): void {
 }
 
 /**
- * 请求头：登录后只带 Bearer；网关验签后自己注入 `X-User-Id`。
- *
- * 前端**不能**自带身份头——网关会无条件剥离并重写，带了也没用；而绕过网关
- * 直连服务时身份头必须由调用方显式提供，不能靠浏览器猜。
- * 免登录模式（仅 dev）仍固定带 `X-User-Id: 0`，方便不启网关时本地测试。
+ * 请求头：Web 端什么都不带（HttpOnly Cookie 自动附带，网关验签后注入
+ * `X-User-Id`）；仅 dev 免登录带 `X-User-Id: 0`。
+ * 前端不能自带身份头——网关会无条件剥离并重写。
  */
 export function authHeaders(): Record<string, string> {
   // Web 端由 adm 登录写入 HttpOnly Cookie，浏览器按同源策略自动带上；
@@ -260,6 +262,7 @@ interface LoginExtra {
   name: string;
   nickName: string;
   loginPswdDefault: boolean;
+  auditPswdSet: boolean;
   loginLogId: string;
 }
 
@@ -324,6 +327,7 @@ export async function loginWithPassword(account: string, password: string): Prom
     name: payload.extra.name,
     nickName: payload.extra.nickName,
     loginPswdDefault: payload.extra.loginPswdDefault,
+    auditPswdSet: payload.extra.auditPswdSet,
     loginLogId: payload.extra.loginLogId,
   };
   saveSession(session);

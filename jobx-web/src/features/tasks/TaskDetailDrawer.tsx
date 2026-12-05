@@ -1,9 +1,8 @@
 import { memo, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Braces, Clock3, ExternalLink, FileText, Hash } from "lucide-react";
-import { Drawer } from "@/components/ui/Drawer";
-import { Badge } from "@/components/ui/Badge";
-import { CopyButton } from "@/components/ui/CopyButton";
+import { Badge, CopyButton } from "@/components/ui/primitives";
+import { Drawer } from "@/components/ui/overlay";
 import { ExecutorChip, JobTypeBadge, StatusBadge } from "@/components/domain";
 import { TASK_STATUS, TASK_TYPE, TASK_TYPE_META, type Job, type Task } from "@/lib/api";
 import {
@@ -137,10 +136,10 @@ function TaskDetailDrawerImpl({
     <Drawer
       open
       onClose={onClose}
-      width={620}
+      width="w-full max-w-[620px]"
       title={job?.name ?? `执行记录`}
       badge={<StatusBadge task={task} />}
-      subtitle={
+      description={
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-[11px]">#{task.id}</span>
           <CopyButton value={task.id} label="复制执行编号" />

@@ -1,18 +1,23 @@
 /**
- * 联邦入口：给 uiam 桌面用的页面级模块。
+ * 联邦入口：给 uiam 桌面用的页面级模块（与 adm-web 的 AdmFederatedApp 同构）。
  *
- * jobx 独立入口把 Provider / Router 都放在 App 里；这里拆开复用：自带一套
- * QueryClientProvider + ToastProvider + MemoryRouter，路由表 AppRoutes 共用。
- * MemoryRouter 把路由关在窗口内部，不碰宿主地址栏。
+ * 独立入口的 Provider 树（QueryClient/Auth/Toast/Confirm）都在 main.tsx，
+ * 这里原样重建一遍，只把 BrowserRouter 换成 MemoryRouter——路由被关在窗口内部，
+ * 不碰宿主地址栏。AppRoutes 与独立入口共用，菜单渲染逻辑只有一份。
  *
- * 主题通过 props 传入（React 单例后 props 是最可靠通道），宿主从 light 切到
+ * 主题通过 props 传入：React 单例后 props 是最可靠的通道，宿主从 light 切到
  * dark 时这里直接重渲染根节点的 data-theme。
+ *
+ * 窗口标题必须报后端的菜单名（不是路径末段），且权限异步返回后要再报一次，
+ * 否则 uiam 桌面标题栏会一直显示 `jobs` 这类 slug。取名规则见 ./title。
  */
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { AppRoutes } from "@/App";
-import { ToastProvider } from "@/components/ui/Toast";
+import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { ConfirmProvider, ToastProvider } from "@/components/ui/overlay";
+import { titleOfPath } from "./title";
 import "@/styles.css";
 import "./federation.css";
 
@@ -28,25 +33,15 @@ const queryClient = new QueryClient({
   },
 });
 
-/** 与 AppRoutes 的相对路径一一对应；未知路径回退到「调度总览」。 */
-const PATH_TITLES: Record<string, string> = {
-  "/": "调度总览",
-  "/jobs": "执行实例",
-  "/groups": "任务分组",
-  "/tasks": "任务计划",
-  "/executors": "执行器",
-};
-
-function titleOf(pathname: string): string {
-  return PATH_TITLES[pathname] ?? "调度总览";
-}
-
 function RouteReporter({ onRoute }: { onRoute?: JobxFederatedProps["onRoute"] }) {
   const { pathname } = useLocation();
+  const { authz } = useAuth();
+  // 菜单来自 /adm/auth/me：首帧可能还没有，返回后由 title 的变化再报一次。
+  const title = titleOfPath(pathname, authz?.menus ?? []);
   useEffect(() => {
     if (pathname === "/login") return; // 登录页不改窗口标题
-    onRoute?.(pathname, titleOf(pathname));
-  }, [pathname, onRoute]);
+    onRoute?.(pathname, title);
+  }, [pathname, title, onRoute]);
   return null;
 }
 
@@ -59,12 +54,16 @@ export default function JobxFederatedApp({
   return (
     <div className="jobx-federated" data-theme={theme}>
       <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <MemoryRouter initialEntries={[entry]}>
-            <RouteReporter onRoute={onRoute} />
-            <AppRoutes />
-          </MemoryRouter>
-        </ToastProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <AuthProvider>
+            <ToastProvider>
+              <ConfirmProvider>
+                <RouteReporter onRoute={onRoute} />
+                <AppRoutes />
+              </ConfirmProvider>
+            </ToastProvider>
+          </AuthProvider>
+        </MemoryRouter>
       </QueryClientProvider>
     </div>
   );

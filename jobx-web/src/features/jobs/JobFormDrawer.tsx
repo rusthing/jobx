@@ -1,10 +1,8 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Braces, CalendarClock, Play, Sparkles, Wand2 } from "lucide-react";
-import { Drawer } from "@/components/ui/Drawer";
-import { Button } from "@/components/ui/Button";
-import { Field, Input, Select, Textarea } from "@/components/ui/Field";
-import { Segmented } from "@/components/ui/Switch";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, Button, Field, Input, Select, Textarea } from "@/components/ui/primitives";
+import { OptionButtons } from "@/components/ui/OptionButtons";
+import { Drawer } from "@/components/ui/overlay";
 import { CRON_PRESETS, describeCron, nextRuns, normalizeCron, validateCron } from "@/lib/cron";
 import { JOB_TYPE, type Group, type Job, type JobInput, type JobType } from "@/lib/api";
 import {
@@ -249,14 +247,14 @@ function JobFormDrawerImpl({
       title={job ? "编辑任务计划" : "新建任务计划"}
       badge={
         job ? (
-          <Badge tone={job.enabled ? "success" : "muted"} dot>
+          <Badge tone={job.enabled ? "success" : "neutral"} dot>
             {job.enabled ? "启用中" : "已停用"}
           </Badge>
         ) : (
           <Badge tone="accent">草稿</Badge>
         )
       }
-      subtitle={
+      description={
         job ? (
           <span className="font-mono text-[11px] text-muted" title={job.id}>
             #{shortId(job.id)}
@@ -265,7 +263,7 @@ function JobFormDrawerImpl({
           "保存后由调度器计算首次分派时间"
         )
       }
-      width={640}
+      width="w-full max-w-[640px]"
       footer={
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -364,7 +362,12 @@ function JobFormDrawerImpl({
               <CalendarClock className="size-3.5 text-muted" />
               <h3 className="text-[12px] font-semibold tracking-[0.02em] text-ink-soft">调度策略</h3>
             </div>
-            <Segmented options={TYPE_OPTIONS} value={form.jobType} onChange={(value) => set("jobType", value)} />
+            <OptionButtons
+              ariaLabel="调度方式"
+              options={TYPE_OPTIONS}
+              value={form.jobType}
+              onChange={(value) => set("jobType", value)}
+            />
           </div>
 
           {form.jobType === JOB_TYPE.cron && (

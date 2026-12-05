@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, CircleSlash, Search } from "lucide-react";
-import { PageHeader } from "@/components/page";
-import { Panel, PanelState, Skeleton } from "@/components/ui/Panel";
-import { Button, IconButton } from "@/components/ui/Button";
-import { Input, Select } from "@/components/ui/Field";
-import { Segmented, Switch } from "@/components/ui/Switch";
+import { Button, IconButton, Input, PageHeader, Panel, PanelState, Select, Skeleton, Switch } from "@/components/ui/primitives";
+import { OptionButtons } from "@/components/ui/OptionButtons";
+import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
-import { useToast } from "@/components/ui/Toast";
 import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { useDebounced } from "@/hooks/use-debounce";
@@ -199,7 +196,7 @@ export function TasksPage() {
       />
 
       <Panel className="overflow-hidden">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-line px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           <div className="relative min-w-[200px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
             <Input
@@ -214,8 +211,8 @@ export function TasksPage() {
             />
           </div>
 
-          <Segmented
-            size="sm"
+          <OptionButtons
+            ariaLabel="按执行状态筛选"
             value={status}
             onChange={(value) => {
               setStatus(value);
@@ -230,7 +227,7 @@ export function TasksPage() {
             ]}
           />
 
-          <Segmented
+          <OptionButtons
             ariaLabel="按来源筛选"
             value={taskType}
             onChange={(value) => {
@@ -250,7 +247,7 @@ export function TasksPage() {
               setExecutor(event.target.value);
               setPage(1);
             }}
-            className="h-9 w-[142px] font-mono text-[12px]"
+            className="h-9 shrink-0 basis-[142px] font-mono text-[12px]"
           >
             <option value="all">全部执行器</option>
             {executors.map((code) => (
@@ -260,7 +257,7 @@ export function TasksPage() {
             ))}
           </Select>
 
-          <Segmented
+          <OptionButtons
             ariaLabel="按分派时间筛选"
             value={range}
             onChange={changeRange}
@@ -275,7 +272,7 @@ export function TasksPage() {
                 onChange={(event) => setCustomStart(event.target.value)}
                 aria-label="分派时间起始"
                 title="分派时间起始（本地时间）"
-                className="h-9 w-[164px] text-[12px]"
+                className="h-9 shrink-0 basis-[164px] text-[12px]"
               />
               <span className="text-[11px] text-muted">至</span>
               <Input
@@ -284,7 +281,7 @@ export function TasksPage() {
                 onChange={(event) => setCustomEnd(event.target.value)}
                 aria-label="分派时间截止"
                 title="分派时间截止（本地时间），留空表示至今"
-                className="h-9 w-[164px] text-[12px]"
+                className="h-9 shrink-0 basis-[164px] text-[12px]"
               />
               <Button size="sm" onClick={applyCustomRange}>
                 应用

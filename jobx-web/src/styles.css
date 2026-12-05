@@ -1,9 +1,12 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   JobX 控制台 · 设计令牌
-   一张「仪表盘纸面」：暖灰底 + 纯白面板 + 墨色文字，唯一强调色是深青。
-   数据（ID / cron / 时间戳）一律等宽，让眼睛能纵向对齐。
+   JobX 调度控制台 · 设计令牌
+   与 adm-web 同一套：中性灰纸面 + 纯白面板 + 墨色文字，强调色是深蓝。
+   ID / cron / 时间戳一律等宽，便于纵向比对。
+
+   本文件是 adm-web/src/styles.css 的同步副本（只换了作用域类名与标题注释）。
+   改样式请先改 adm-web，再整体同步过来，保证两端观感一致。
    ========================================================================== */
 @theme {
   --font-sans:
@@ -12,23 +15,23 @@
   --font-mono:
     ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
 
-  --color-canvas: #f4f5f1;
+  --color-canvas: #f4f5f7;
   --color-surface: #ffffff;
-  --color-sunken: #fafaf7;
-  --color-line: #e4e6df;
-  --color-line-strong: #cdd2c6;
+  --color-sunken: #fafbfc;
+  --color-line: #e3e6eb;
+  --color-line-strong: #cbd1da;
 
-  --color-ink: #191b16;
-  --color-ink-soft: #4a4f45;
-  --color-muted: #7b8175;
+  --color-ink: #191c21;
+  --color-ink-soft: #4a505a;
+  --color-muted: #7c828d;
 
-  --color-accent: #146b57;
-  --color-accent-strong: #0c4a3c;
-  --color-accent-soft: #e6f2ed;
-  /* 实心强调按钮上的字色：暗色下强调色是浅色，白色文字读不出来 */
+  --color-accent: #1f4f9e;
+  --color-accent-strong: #143a7a;
+  --color-accent-soft: #eaf0fb;
+  /* 实心按钮上的字色：暗色下强调色是浅蓝，白色文字读不出来 */
   --color-on-accent: #ffffff;
 
-  --color-success: #17794a;
+  --color-success: #157a4a;
   --color-success-soft: #e7f4ec;
 
   --color-danger: #b3392e;
@@ -44,67 +47,88 @@
   --color-violet: #6344c6;
   --color-violet-soft: #efeafc;
 
+  /* 层次增强令牌（亮色）：分组淡底 / 层级引导线 / 焦点环 / 行 hover */
+  --color-group-head: #f1f4f9;
+  --color-guide: #d6dbe3;
+  --color-focus: #1f4f9e;
+  --color-row-hover: #eef2f8;
+
   --radius-panel: 14px;
 
-  --shadow-panel: 0 1px 2px rgb(25 27 22 / 4%), 0 8px 24px -16px rgb(25 27 22 / 18%);
-  --shadow-float: 0 2px 6px rgb(25 27 22 / 6%), 0 24px 48px -24px rgb(25 27 22 / 28%);
-}
-
-/* 亮色令牌在应用根节点上再挂一份。
-   同处一个文档的七个 Tailwind 应用，各自 @theme 都往 :root 写一份同名 `--color-*`，
-   级联后生效的永远是最后注入的那份——窗口里的 accent / canvas 会串成别人的配色。
-   挂在根节点上，窗口内才只有本应用自己的一套值；暗色覆盖在 federation.css，
-   选择器更具体，优先级更高。 */
-.jobx-federated {
-  --color-canvas: #f4f5f1;
-  --color-surface: #ffffff;
-  --color-sunken: #fafaf7;
-  --color-line: #e4e6df;
-  --color-line-strong: #cdd2c6;
-  --color-ink: #191b16;
-  --color-ink-soft: #4a4f45;
-  --color-muted: #7b8175;
-  --color-accent: #146b57;
-  --color-accent-strong: #0c4a3c;
-  --color-accent-soft: #e6f2ed;
-  --color-on-accent: #ffffff;
-  --color-success: #17794a;
-  --color-success-soft: #e7f4ec;
-  --color-danger: #b3392e;
-  --color-danger-soft: #fbebe9;
-  --color-on-danger: #ffffff;
-  --color-warn: #a2670a;
-  --color-warn-soft: #fbf1e0;
-  --color-info: #2a5bd7;
-  --color-info-soft: #eaeffd;
-  --color-violet: #6344c6;
-  --color-violet-soft: #efeafc;
-  --radius-panel: 14px;
-  --shadow-panel: 0 1px 2px rgb(25 27 22 / 4%), 0 8px 24px -16px rgb(25 27 22 / 18%);
-  --shadow-float: 0 2px 6px rgb(25 27 22 / 6%), 0 24px 48px -24px rgb(25 27 22 / 28%);
+  --shadow-panel: 0 1px 2px rgb(25 28 33 / 4%), 0 8px 24px -16px rgb(25 28 33 / 18%);
+  --shadow-float: 0 2px 6px rgb(25 28 33 / 6%), 0 24px 48px -24px rgb(25 28 33 / 28%);
 }
 
 @layer base {
-  html:has(#root.jobx-federated) {
-    -webkit-text-size-adjust: 100%;
-    text-rendering: optimizeLegibility;
-    /* 弹层锁滚动时滚动条会消失，预留槽位避免整页横向抖动（Windows/Linux 生效） */
-    scrollbar-gutter: stable;
-  }
-
-  /* 外壳按容器高度铺满，滚动交给内容区：侧栏固定满高，不随右侧内容滚走。
-     联邦窗口的容器是宿主给的 .jobx-federated（height:100%），独立站则是 #root。 */
+  /* 独立入口才需要撑满 html/body：只有「#root 本身带联邦作用域类」才是独立站。
+     联邦窗口里 html/body 属于 uiam 宿主，这里不能再动它们——否则 JobX 的
+     scrollbar-gutter / 底色会覆盖整个桌面。 */
   html:has(#root.jobx-federated),
   body:has(#root.jobx-federated),
   #root.jobx-federated {
     height: 100%;
   }
 
+  html:has(#root.jobx-federated) {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scrollbar-gutter: stable;
+  }
+
+  /* 亮色令牌在应用根节点上再挂一份。
+     七个 Tailwind 应用同处一个文档，各自 @theme 都往 :root 写 `--color-*`，
+     级联后生效的永远是最后注入的那份——窗口里的 accent / canvas 会串成别人的
+     配色。挂在 .jobx-federated 上，窗口内才只有 jobx 自己的一套值；暗色覆盖见
+     federation.css（选择器更具体，优先级更高）。 */
   .jobx-federated {
+    --color-canvas: #f4f5f7;
+    --color-surface: #ffffff;
+    --color-sunken: #fafbfc;
+    --color-line: #e3e6eb;
+    --color-line-strong: #cbd1da;
+
+    --color-ink: #191c21;
+    --color-ink-soft: #4a505a;
+    --color-muted: #7c828d;
+
+    --color-accent: #1f4f9e;
+    --color-accent-strong: #143a7a;
+    --color-accent-soft: #eaf0fb;
+    /* 实心强调按钮上的字色：暗色的强调色是浅蓝，白字读不出来 */
+    --color-on-accent: #ffffff;
+
+    --color-success: #157a4a;
+    --color-success-soft: #e7f4ec;
+
+    --color-danger: #b3392e;
+    --color-danger-soft: #fbebe9;
+    --color-on-danger: #ffffff;
+
+    --color-warn: #a2670a;
+    --color-warn-soft: #fbf1e0;
+
+    --color-info: #2a5bd7;
+    --color-info-soft: #eaeffd;
+
+    --color-violet: #6344c6;
+    --color-violet-soft: #efeafc;
+
+    /* 层次增强令牌（亮色）：联邦窗口内必须自带一份，否则工具类取 :root 的串色值 */
+    --color-group-head: #f1f4f9;
+    --color-guide: #d6dbe3;
+    --color-focus: #1f4f9e;
+    --color-row-hover: #eef2f8;
+
+    --radius-panel: 14px;
+    --shadow-panel: 0 1px 2px rgb(25 28 33 / 4%), 0 8px 24px -16px rgb(25 28 33 / 18%);
+    --shadow-float: 0 2px 6px rgb(25 28 33 / 6%), 0 24px 48px -24px rgb(25 28 33 / 28%);
+
+    /* 高度链兜底：联邦根节点由宿主给定确定高度，独立站 #root 亦有同值；
+       写在 .jobx-federated 上让两种环境共用同一条满高起点。 */
+    height: 100%;
     background-color: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
     -webkit-font-smoothing: antialiased;
   }
 
@@ -120,22 +144,23 @@
   }
 
   .jobx-federated :focus-visible {
-    outline: 2px solid rgb(20 107 87 / 55%);
+    outline: 2px solid color-mix(in srgb, var(--color-focus) 62%, transparent);
     outline-offset: 2px;
   }
 
-  /* 数字列对齐 */
   .jobx-federated .tnum {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
   }
 
-  /* 可点击元素统一手型；禁用态统一禁用光标（详见 dtw-web/docs/ui-spec.md）。 */
+  /* 可点击元素统一手型；禁用态统一禁用光标。
+     浏览器对 <button> 默认是 default 而非 pointer，靠各组件逐个加 class 容易遗漏。 */
   a[href],
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [role="tab"]:not([aria-disabled="true"]),
   [role="switch"]:not(:disabled),
+  [role="radio"]:not(:disabled),
   summary,
   select:not(:disabled),
   label:has(> input[type="checkbox"]:not(:disabled)),
@@ -151,6 +176,7 @@
     cursor: not-allowed;
   }
 
+  /* 滚动条同时覆盖两种形态：独立站的文档根，以及联邦窗口内的内容区 */
   html:has(#root.jobx-federated) ::-webkit-scrollbar,
   .jobx-federated ::-webkit-scrollbar {
     width: 10px;
@@ -175,18 +201,13 @@
 }
 
 @layer utilities {
-  /* 面板顶部的一道极细高光，避免纯白色块显得扁平 */
-  .panel-sheen {
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0%) 0%, rgb(250 250 247 / 0%) 100%);
-  }
-
   .hairline {
     box-shadow: inset 0 -1px 0 var(--color-line);
   }
 
   .grid-paper {
     background-image:
-      radial-gradient(circle at 1px 1px, rgb(25 27 22 / 6%) 1px, transparent 0);
+      radial-gradient(circle at 1px 1px, rgb(25 28 33 / 6%) 1px, transparent 0);
     background-size: 16px 16px;
   }
 
@@ -203,7 +224,7 @@
   }
 
   /*
-   * 表格首列固定：横向滚动时身份列（计划 / 分组 / 任务计划）始终可见。
+   * 表格首列固定：横向滚动时身份列（计划 / 分组 / 任务名）始终可见。
    * 背景必须是不透明的，否则滚动内容会透出来；hover 时同步换成 hover 色。
    */
   .col-sticky {
@@ -224,8 +245,8 @@
   }
 
   /*
-   * 表格末两列固定：操作列贴右边，开关列由内联 style 指定 right 偏移，排在操作列左侧。
-   * 阴影方向朝左，与 .col-sticky 的右向阴影对称，暗示这两列是「浮在内容之上」的固定层。
+   * 表格末列固定：操作列贴右边；`.col-sticky-right-offset` 给「倒数第二列」用，
+   * right 偏移由内联 style 给出，排在操作列左侧。阴影朝左，暗示它们浮在内容之上。
    */
   .col-sticky-right {
     position: sticky;
@@ -253,6 +274,7 @@
     background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
   }
 
+  /* 实时状态点：current扩散一圈，给「运行中 / 实时」这类指示灯用 */
   .live-dot::after {
     content: "";
     position: absolute;
@@ -274,6 +296,18 @@
   }
 }
 
+@keyframes live {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
 @keyframes slide-left {
   from {
     opacity: 0;
@@ -291,18 +325,6 @@
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes live {
-  0% {
-    transform: scale(1);
-    opacity: 0.5;
-  }
-  70%,
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
   }
 }
 

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -9,7 +10,11 @@ import { scopeUtilities } from "./vite-plugin-scope-utilities.mjs";
  * 开发期把 `/api` 反代到 JobX 服务端（默认 127.0.0.1:9001，见 jobx-svr.toml 的 web.port），
  * 并去掉 `/api` 前缀 —— 后端真实路径是 `/jobx/job/list` 这类，不带 `/api`。
  *
+ * 登录、权限、动态菜单来自 adm（`VITE_AUTH_BASE`），开发期走 `/adm-rs-svr` 反代到
+ * adm-svr（默认 127.0.0.1:9007），与生产环境的前缀一致。
+ *
  * 换后端地址：VITE_PROXY_TARGET=http://10.0.0.7:9001 pnpm dev
+ * 换权限服务：VITE_ADM_PROXY_TARGET=http://10.0.0.7:9007 pnpm dev
  *
  * 部署到子路径（例如 http://host/jobx-web/）时必须给 `PUBLIC_BASE`，它决定 index.html 里
  * 资源引用的前缀，必须和 nginx 的 location 一字不差，否则 `/assets/*.js` 全部 404：
@@ -60,6 +65,12 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ""),
         },
+        // 认证 / 菜单：/adm-rs-svr/adm/auth/me → adm-svr 的 /adm/auth/me
+        "/adm-rs-svr": {
+          target: env.VITE_ADM_PROXY_TARGET?.trim() || "http://127.0.0.1:9007",
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/adm-rs-svr/, ""),
+        },
       },
     },
     preview: {
@@ -68,6 +79,10 @@ export default defineConfig(({ mode }) => {
     build: {
       target: "es2022",
       sourcemap: false,
+    },
+    test: {
+      environment: "node",
+      include: ["src/**/*.test.{ts,tsx}"],
     },
   };
 });

@@ -10,14 +10,11 @@ import {
   Timer,
   Zap,
 } from "lucide-react";
+import { Badge, Button, IconButton, PageHeader, Panel, PanelHeader, PanelState, Skeleton, StatCard } from "@/components/ui/primitives";
+import { useToast } from "@/components/ui/overlay";
 import { useOverview } from "@/hooks/use-overview";
 import { useJobMutations } from "@/hooks/use-jobs";
 import { useNow } from "@/hooks/use-now";
-import { useToast } from "@/components/ui/Toast";
-import { PageHeader, StatCard } from "@/components/page";
-import { Panel, PanelHeader, PanelState, Skeleton } from "@/components/ui/Panel";
-import { Badge } from "@/components/ui/Badge";
-import { Button, IconButton } from "@/components/ui/Button";
 import { TrendChart } from "@/components/charts";
 import { ExecutorChip, JobTypeBadge } from "@/components/domain";
 import { JOB_TYPE, JOB_TYPE_META, setDataMode, type JobType } from "@/lib/api";
