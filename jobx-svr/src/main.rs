@@ -3,7 +3,6 @@ use config::Value;
 use jobx_svr::config::AppConfig;
 use jobx_svr::utils::{
     setup_jobx_scheduler, setup_jobx_task_cleaner, setup_jobx_task_reaper,
-    validate_route_policy_on_startup,
 };
 use robotech::app::setup_id_worker;
 use robotech::db::setup_db_conn;
@@ -40,8 +39,8 @@ async fn setup(
     setup_jobx_task_cleaner(app_config.jobx_task_cleaner.clone(), changed);
     setup_web_server(app_config.web.clone(), port, old_pid, changed).await?;
 
-    // 声明文件与真实路由表比对，问题只记日志；访问策略由 adm 导入后进入快照。
-    validate_route_policy_on_startup();
+    // 权限数据只从 jobx `data/` 经 adm 的 `perm-sync` 写入；启动阶段不读
+    // `config/route-policies`，也不写库。
 
     Ok(())
 }
