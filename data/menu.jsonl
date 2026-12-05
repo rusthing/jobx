@@ -1,0 +1,6 @@
+{"a":"jobx","t":"001","c":"run","n":"运行","p":"/","cp":null,"lt":1,"ic":"activity","v":true,"k":false,"en":true,"rm":null}
+{"a":"jobx","t":"001001","c":"overview","n":"调度总览","p":"/","cp":null,"lt":1,"ic":"layout-dashboard","v":true,"k":false,"en":true,"rm":null}
+{"a":"jobx","t":"001002","c":"jobs","n":"任务计划","p":"/jobs","cp":null,"lt":1,"ic":"calendar-clock","v":true,"k":false,"en":true,"rm":null}
+{"a":"jobx","t":"001003","c":"groups","n":"计划分组","p":"/groups","cp":null,"lt":1,"ic":"folder-open","v":true,"k":false,"en":true,"rm":null}
+{"a":"jobx","t":"001004","c":"tasks","n":"执行记录","p":"/tasks","cp":null,"lt":1,"ic":"activity","v":true,"k":false,"en":true,"rm":null}
+{"a":"jobx","t":"001005","c":"executors","n":"执行器","p":"/executors","cp":null,"lt":1,"ic":"boxes","v":true,"k":false,"en":true,"rm":null}
