@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleSlash, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { Button, Field, IconButton, Input, PageHeader, Panel, PanelState, Skeleton, Textarea } from "@/components/ui/primitives";
+import {
+  Button,
+  Field,
+  IconButton,
+  Input,
+  PageHeader,
+  Panel,
+  PanelState,
+  SearchInput,
+  Skeleton,
+  Textarea,
+} from "@/components/ui/primitives";
 import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
@@ -152,16 +163,14 @@ export function GroupsPage() {
 
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-            <Input
-              value={keywordInput}
-              onChange={(event) => setKeywordInput(event.target.value)}
-              placeholder="搜索分组名、备注…"
-              aria-label="搜索计划分组"
-              className="h-9 pl-8 text-[12.5px]"
-            />
-          </div>
+          <SearchInput
+            value={keywordInput}
+            onChange={setKeywordInput}
+            placeholder="搜索分组名、备注…"
+            ariaLabel="搜索计划分组"
+            size="md"
+            className="min-w-[200px] flex-1"
+          />
           <span className="ml-auto text-[11px] text-muted">
             共 <span className="tnum font-mono text-ink-soft">{groups.length}</span> 个
             {keywordInput.trim() ? "（已过滤）" : ""}

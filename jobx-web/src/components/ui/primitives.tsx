@@ -7,7 +7,7 @@ import type {
 } from "react";
 import { useEffect, useState } from "react";
 import { cn, copyText } from "@/lib/utils";
-import { Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, LoaderCircle } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Inbox, Loader2, LoaderCircle, RotateCcw, Search, X } from "lucide-react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "soft";
 type Size = "xs" | "sm" | "md";
@@ -629,6 +629,204 @@ export function Pagination({
           下一页 <ChevronRight size={14} />
         </Button>
       </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- 列表工具 */
+
+/**
+ * 带清除按钮的搜索框（从 dtw-web 回灌）。
+ *
+ * 关键字框是列表页里唯一「回车即查询」的控件：下拉/日期改了就生效，关键字必须
+ * 提交一次。把这三件事（图标、清除、回车）收在一个组件里，省得每页复制一遍
+ * `onKeyDown` + 绝对定位图标，也避免有的页面 Enter 没反应。
+ */
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = "搜索…",
+  className,
+  onEnter,
+  onEscape,
+  ariaLabel,
+  size = "sm",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  /** 高度档：`sm`（工具栏，32px）/ `md`（表单行，36px，与 Input 默认高度齐平） */
+  size?: "sm" | "md";
+  /** 回车即查询；清空时也会调用一次，入参为空串（调用方 state 尚未更新时用它兜底） */
+  onEnter?: (value?: string) => void;
+  /** Esc 清空：键盘用户不必去够右上角的清除按钮 */
+  onEscape?: () => void;
+  ariaLabel?: string;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search
+        size={13}
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
+        aria-hidden
+      />
+      <input
+        value={value}
+        aria-label={ariaLabel ?? placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            onEscape?.();
+            return;
+          }
+          // 中文输入法回车是「确认候选词」，不该顺带查一次
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            onEnter?.();
+          }
+        }}
+        placeholder={placeholder}
+        className={cn(
+          "w-full border bg-surface pl-8 pr-8 text-[13px] text-ink transition-colors placeholder:text-muted/80 hover:border-line-strong focus:border-accent focus:outline-none",
+          size === "sm" ? "h-8 rounded-md border-line" : "h-9 rounded-lg border-line-strong",
+        )}
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="清除搜索"
+          onClick={() => {
+            onChange("");
+            onEscape?.();
+            onEnter?.("");
+          }}
+          className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted transition-colors hover:bg-sunken hover:text-ink"
+        >
+          <X size={13} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 列表工具栏：条件、关键字与「查询 / 重置」摆一行。
+ *
+ * 用 nowrap + 横向滚动而不是 flex-wrap：换行会把工具栏压成两三行、把表格往下挤，
+ * 且条件顺序一眼看不全；放不下时滚一下比折行好读（从 dtw-web 回灌）。
+ */
+export function Toolbar({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-nowrap items-center gap-2 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function Divider({ className }: { className?: string }) {
+  return <div className={cn("h-px w-full bg-line", className)} />;
+}
+
+/**
+ * 工具栏右侧的「查询 / 重置」。
+ *
+ * 选择类筛选项改了就生效，无需点查询；查询主要服务于文本关键字（回车等价）。
+ * 不再放「刷新」——它与查询打同一接口、同一份条件，纯重复，写操作后各页面自己
+ * invalidate 即可。吸在右边缘，条件多时横向滚动也不会被滚出可视区。
+ */
+export function QueryActions({
+  onQuery,
+  onReset,
+  resetDisabled,
+  className,
+}: {
+  onQuery: () => void;
+  onReset: () => void;
+  resetDisabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cn("sticky right-0 z-10 flex shrink-0 items-center gap-1.5 bg-surface pl-2", className)}>
+      <Button size="sm" variant="primary" icon={<Search size={13} />} onClick={onQuery}>
+        查询
+      </Button>
+      <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} disabled={resetDisabled} onClick={onReset}>
+        重置
+      </Button>
+    </div>
+  );
+}
+
+/** 表格/卡片区的加载态：整块居中 + 一行文案，比在角落转圈更容易被看见。 */
+export function LoadingBlock({ label = "加载中…" }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-12 text-[12.5px] text-muted">
+      <Loader2 size={14} className="animate-spin" aria-hidden />
+      {label}
+    </div>
+  );
+}
+
+/**
+ * 读取失败块：标题 + 原始错误 + 重试。
+ *
+ * 错误原文必须露出来（`break-words`）——后端 `msg` 常常就是唯一线索，
+ * 只写「加载失败」会让人只能猜（从 dtw-web 回灌）。
+ */
+export function ErrorBlock({
+  error,
+  title = "读取失败",
+  onRetry,
+}: {
+  error: unknown;
+  title?: string;
+  onRetry?: () => void;
+}) {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+      <p className="text-[13px] font-medium text-danger">{title}</p>
+      <p className="max-w-lg text-[12px] leading-5 break-words text-muted">{message}</p>
+      {onRetry ? (
+        <Button size="xs" variant="secondary" onClick={onRetry}>
+          重试
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** 等宽文本：ID、坐标、编码这类「一个字都不能看错」的值。 */
+export function Mono({ children, className, title }: { children: ReactNode; className?: string; title?: string }) {
+  return (
+    <span title={title} className={cn("font-mono text-[11.5px] text-ink-soft", className)}>
+      {children}
+    </span>
+  );
+}
+
+/** 说明块：一行小字带底色，用来解释口径、警告「这个操作不可撤销」。 */
+export function Hint({
+  children,
+  tone = "neutral",
+  className,
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "warn" | "danger";
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-lg border px-2.5 py-2 text-[12px] leading-5",
+        tone === "neutral" && "border-line bg-sunken text-ink-soft",
+        tone === "warn" && "border-warn/30 bg-warn-soft text-ink-soft",
+        tone === "danger" && "border-danger/30 bg-danger-soft text-danger",
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }

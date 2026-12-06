@@ -11,7 +11,19 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { Badge, Button, CopyButton, IconButton, Input, PageHeader, Panel, PanelState, Select, Skeleton, Switch } from "@/components/ui/primitives";
+import {
+  Badge,
+  Button,
+  CopyButton,
+  IconButton,
+  PageHeader,
+  Panel,
+  PanelState,
+  SearchInput,
+  Select,
+  Skeleton,
+  Switch,
+} from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
@@ -282,19 +294,17 @@ export function JobsPage() {
 
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-            <Input
-              value={keywordInput}
-              onChange={(event) => {
-                setKeywordInput(event.target.value);
-                resetPage();
-              }}
-              placeholder="搜索名称、执行器、备注…"
-              aria-label="搜索任务计划"
-              className="h-9 pl-8 text-[12.5px]"
-            />
-          </div>
+          <SearchInput
+            value={keywordInput}
+            onChange={(value) => {
+              setKeywordInput(value);
+              resetPage();
+            }}
+            placeholder="搜索名称、执行器、备注…"
+            ariaLabel="搜索任务计划"
+            size="md"
+            className="min-w-[200px] flex-1"
+          />
 
           <Select
             aria-label="按启用状态筛选"

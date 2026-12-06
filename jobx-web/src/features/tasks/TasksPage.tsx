@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Activity, CircleSlash, Search } from "lucide-react";
-import { Button, IconButton, Input, PageHeader, Panel, PanelState, Select, Skeleton, Switch } from "@/components/ui/primitives";
+import { Activity, CircleSlash } from "lucide-react";
+import {
+  Button,
+  IconButton,
+  Input,
+  PageHeader,
+  Panel,
+  PanelState,
+  SearchInput,
+  Select,
+  Skeleton,
+  Switch,
+} from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
@@ -197,19 +208,17 @@ export function TasksPage() {
 
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-            <Input
-              value={keywordInput}
-              onChange={(event) => {
-                setKeywordInput(event.target.value);
-                setPage(1);
-              }}
-              placeholder="搜索执行编号或执行器名称…"
-              aria-label="搜索执行记录"
-              className="h-9 pl-8 text-[12.5px]"
-            />
-          </div>
+          <SearchInput
+            value={keywordInput}
+            onChange={(value) => {
+              setKeywordInput(value);
+              setPage(1);
+            }}
+            placeholder="搜索执行编号或执行器名称…"
+            ariaLabel="搜索执行记录"
+            size="md"
+            className="min-w-[200px] flex-1"
+          />
 
           <OptionButtons
             ariaLabel="按执行状态筛选"

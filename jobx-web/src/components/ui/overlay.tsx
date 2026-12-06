@@ -7,12 +7,25 @@ import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 
 /**
  * Portal 宿主：vite-plugin-scope-utilities 把 Tailwind 工具类收进了
- * 联邦窗口里直接挂 document.body 的弹层会掉出 @scope 作用域、样式全丢。
+ * @scope (.jobx-federated)，直接挂 document.body 的弹层会掉出作用域、样式全丢。
  * 这里挂一个同作用域的隐形容器，并复制主题令牌，独立站与联邦都适用。
  */
 let portalRoot: HTMLDivElement | null = null;
+/**
+ * 宿主指定的 portal 容器（从 dtw-web 回灌）。
+ *
+ * 联邦窗口里，弹层必须落进宿主给的容器，才能继承宿主的尺寸、层级和主题；
+ * 只在 document.body 上挂同作用域容器做不到这一点。为 null 时按老路径挂 body。
+ */
+let portalHost: HTMLElement | null = null;
+
+/** 联邦宿主切换窗口 / 卸载时调用；传 null 回到 document.body。 */
+export function setOverlayPortalHost(host: HTMLElement | null) {
+  portalHost = host;
+}
 
 export function overlayPortalTarget(): HTMLElement {
+  if (portalHost) return portalHost;
   if (!portalRoot) {
     portalRoot = document.createElement("div");
     portalRoot.className = "jobx-federated jobx-overlay-portal";
@@ -145,6 +158,26 @@ export function useToast(): ToastContextValue {
 /* --------------------------- Overlay helpers --------------------------- */
 
 /**
+ * 弹层开合同步广播（从 dtw-web 回灌）。
+ *
+ * 场景：实时地图、图表画布这类页面的平移 / 滚轮 / 定时重绘，在有弹层盖住时应该停掉，
+ * 否则用户拖着弹窗、背景画面跟着动，还会白扫一遍数据。计数而不是布尔：
+ * 确认框叠在抽屉上时，关掉上面那层不能把状态提前置回 false。
+ */
+export const OVERLAY_OPEN_EVENT = "jobx:overlay-open-change";
+let openOverlayCount = 0;
+
+function notifyOverlayCount(delta: number) {
+  openOverlayCount = Math.max(0, openOverlayCount + delta);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(OVERLAY_OPEN_EVENT));
+}
+
+/** 当前是否有弹层打开（Modal / Drawer），供渲染循环与非 React 的事件处理里判断。 */
+export function hasOpenOverlay(): boolean {
+  return openOverlayCount > 0;
+}
+
+/**
  * 多个弹层叠加时不能各自保存 / 恢复 body.overflow：
  * 后开的 cleanup 会把先开时存下的 "hidden" 写回去，页面就永久锁死滚动。
  * 这里用引用计数，只在第一个打开时锁、最后一个关闭时恢复。
@@ -164,8 +197,10 @@ export function useBodyScrollLock(locked: boolean): void {
       document.body.style.overflow = "hidden";
     }
     overlayCount += 1;
+    notifyOverlayCount(1);
     return () => {
       overlayCount = Math.max(0, overlayCount - 1);
+      notifyOverlayCount(-1);
       if (overlayCount === 0) document.body.style.overflow = savedBodyOverflow;
     };
   }, [locked]);
