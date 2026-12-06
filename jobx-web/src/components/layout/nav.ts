@@ -241,11 +241,12 @@ function prefixTrail(nodes: NavNode[], prefix: string): NavNode[] {
  * 按应用切分侧栏，并动态决定是否显示分组头：
  *
  * - 可见菜单里 **0 或 1 个应用** → 合为一段、无标题（用户看到的就是原来的单树）；
- * - **2 个及以上应用** → 每个应用一段、带应用标题；
+ * - **2 个及以上应用** → 每个应用一段；
  * - 某应用剪枝后没有任何可展示节点 → 整段隐藏，不留空标题。
  *
- * 判断依据是「当前账号可见菜单里的 distinct appId」，而不是系统里应用总数：
- * 用户只看得到一个应用时，再显示分组头没有意义。
+ * 分组头（应用名 + 一条分隔线）只在**剪枝后确实剩下 ≥2 段**时才渲染：
+ * 每个子应用只登记自己应用的页面组件，另一个应用的菜单在侧栏里会被整段剪空，
+ * 只剩下孤零零的一个应用名和一条线——那是纯噪声，不是「分组」。
  */
 export function buildNavSections(menus: AdmMenuVo[], apps: NavAppInfo[] = []): NavSection[] {
   const appIds: string[] = [];
@@ -278,11 +279,13 @@ export function buildNavSections(menus: AdmMenuVo[], apps: NavAppInfo[] = []): N
     sections.push({
       id: appId,
       label,
-      showHeader: true,
+      showHeader: false,
       nodes: prefixTrail(nodes, label),
     });
   }
-  return sections;
+  // 剪枝后只剩一段时不必给这一段起个应用名：用户就在这个应用里，标题重复且碍眼。
+  const showHeader = sections.length > 1;
+  return sections.map((section) => ({ ...section, showHeader }));
 }
 
 /** 把所有分段展平成一棵树，供路径匹配使用。 */

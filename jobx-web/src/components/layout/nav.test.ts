@@ -279,6 +279,8 @@ describe("buildNavSections", () => {
       apps,
     );
     expect(sections.map((section) => section.id)).toEqual(["app-a"]);
+    // 剪枝后只剩一段：应用名 + 分隔线没有信息量，不能留
+    expect(sections[0].showHeader).toBe(false);
 
     const unknown = buildNavSections(
       [
