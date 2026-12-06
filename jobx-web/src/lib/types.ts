@@ -93,6 +93,13 @@ export interface AdmMenuVo extends AuditFields {
   visible: boolean;
   remark?: string;
   enabled: boolean;
+  /** 引用来源菜单 ID：非空表示这一行是聚合应用摘来的引用行 */
+  refMenuId?: string;
+  /** 引用来源应用 ID / 编码 / 入口前缀 / 菜单编码；非引用行为空 */
+  refAppId?: string;
+  refAppCode?: string;
+  refAppHomeUrl?: string;
+  refMenuCode?: string;
 }
 
 export interface AdmPermUrnItem {

@@ -7,6 +7,7 @@ import { ArrowRight, ExternalLink, RotateCw, Search } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
 import { buildNavTree, flattenNav, pruneNav } from "@/components/layout/nav";
 import { overlayPortalTarget, useBodyScrollLock, useToast } from "@/components/ui/overlay";
+import { openJump } from "@/lib/shell";
 import { cn } from "@/lib/utils";
 
 /**
@@ -54,11 +55,11 @@ export function CommandPalette({
 
   const menus = authz?.menus ?? [];
 
-  /** 站内可跳转的菜单项：外链 / 未登记组件的菜单不进面板 */
+  /** 站内可跳转的菜单项：外链 / 未登记组件 / 跨壳引用都不进面板的这一组 */
   const navActions = useMemo<PaletteAction[]>(() => {
     const tree = pruneNav(buildNavTree(menus.filter((menu) => menu.linkType === 1)));
     return flattenNav(tree)
-      .filter((node) => node.navigable)
+      .filter((node) => node.navigable && !node.crossShell)
       .map((node) => ({
         id: `nav:${node.id}`,
         label: node.label,
@@ -71,6 +72,24 @@ export function CommandPalette({
         },
       }));
   }, [menus, navigate, onClose]);
+
+  /** 跨壳引用：回车不能 `navigate()`（本壳没有对方的路由），统一走 `openJump` */
+  const crossShellLinks = useMemo<PaletteAction[]>(() => {
+    const tree = pruneNav(buildNavTree(menus.filter((menu) => menu.linkType === 1)));
+    return flattenNav(tree)
+      .filter((node) => node.navigable && node.crossShell && node.jumpUrl)
+      .map((node) => ({
+        id: `cross:${node.id}`,
+        label: node.label,
+        hint: node.trail.length > 0 ? `${node.trail.join(" / ")} · 另一个应用` : "另一个应用",
+        icon: ExternalLink,
+        keywords: `${node.label} ${node.path} ${node.trail.join(" ")}`,
+        run: () => {
+          openJump(node.jumpUrl!);
+          onClose();
+        },
+      }));
+  }, [menus, onClose]);
 
   const externalLinks = useMemo<PaletteAction[]>(() => {
     const tree = pruneNav(buildNavTree(menus.filter((menu) => menu.linkType !== 1)));
@@ -112,12 +131,14 @@ export function CommandPalette({
 
   const all = useMemo(() => {
     const seen = new Set<string>();
-    return [...actions, ...refreshAction, ...navActions, ...externalLinks].filter((action) => {
+    return [...actions, ...refreshAction, ...navActions, ...crossShellLinks, ...externalLinks].filter(
+      (action) => {
       if (seen.has(action.id)) return false;
-      seen.add(action.id);
-      return true;
-    });
-  }, [actions, refreshAction, navActions, externalLinks]);
+        seen.add(action.id);
+        return true;
+      },
+    );
+  }, [actions, refreshAction, navActions, crossShellLinks, externalLinks]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();

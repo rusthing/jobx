@@ -36,6 +36,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AdmMenuVo } from "@/lib/types";
+import { crossShellUrlOf } from "@/lib/shell";
 import { isRegisteredComponent } from "@/pages/registry";
 import { shortId } from "@/lib/utils";
 
@@ -45,7 +46,9 @@ import { shortId } from "@/lib/utils";
  * - `component` 为空：目录节点，只作为侧栏分组，不注册路由；
  * - `component` 非空且已在 `pages/registry.ts` 登记：按该键挂载页面并出现在侧栏；
  * - 后端下发了前端未登记的 `component`：**不进侧栏**，直接访问 URL 时才显示
- *   「未登记页面」占位，避免用户点进一个必然不可用的入口。
+ *   「未登记页面」占位，避免用户点进一个必然不可用的入口；
+ * - 引用行落在**别的应用**里（`refAppCode` 与本壳不同）：不进本壳路由表，
+ *   按 `refAppHomeUrl + path` 拼出地址整页跳过去，跳法见 `lib/shell.ts`。
  *
  * 新增页面时只需在两处登记：本文件的图标映射（可选）与 `pages/registry.ts` 的组件表。
  */
@@ -59,6 +62,10 @@ export interface NavNode {
   linkType: number;
   /** 外链 / iframe 不走前端路由，直接打开原 URL */
   external: boolean;
+  /** 引用行落在别的应用里：不走本壳路由，按 `jumpUrl` 跳过去 */
+  crossShell: boolean;
+  /** 跨壳落点地址（`refAppHomeUrl + path`）；非跨壳为 undefined */
+  jumpUrl?: string;
   /** 是否可点击：外链与已登记组件的内链为 true，目录节点为 false。 */
   navigable: boolean;
   depth: number;
@@ -136,10 +143,16 @@ export function iconOf(name?: string): LucideIcon {
   return (name && ICONS[name]) || LayoutGrid;
 }
 
-/** 目录节点即使配了 component，也必须同时有路径才可点；外链没有 URL 同样是坏入口。 */
-function navigableOf(menu: AdmMenuVo): boolean {
+/**
+ * 目录节点即使配了 component，也必须同时有路径才可点；外链没有 URL 同样是坏入口。
+ *
+ * 跨壳引用行例外：它的组件本来就不在本壳 registry 里，能不能点取决于地址拼不拼得出来
+ * （承载壳的 `home_url` 有没有配）。拼不出来就当目录节点处理，被 `pruneNav` 剪掉。
+ */
+function navigableOf(menu: AdmMenuVo, jumpUrl: string | null): boolean {
   const path = (menu.path ?? "").trim();
   if (!path) return false;
+  if (jumpUrl) return true;
   // 外链 / iframe 可直接生成入口；内链必须已登记组件，且不能是空 component 的目录。
   return menu.linkType !== 1 ? true : isRegisteredComponent(menu.component);
 }
@@ -168,6 +181,7 @@ export function buildNavTree(menus: AdmMenuVo[]): NavNode[] {
 
   const nodes = new Map<string, NavNode>();
   for (const menu of visible) {
+    const jumpUrl = crossShellUrlOf(menu);
     nodes.set(menu.id, {
       id: menu.id,
       label: menu.name,
@@ -175,8 +189,10 @@ export function buildNavTree(menus: AdmMenuVo[]): NavNode[] {
       icon: iconOf(menu.icon),
       component: menu.component || undefined,
       linkType: menu.linkType,
-      external: menu.linkType === 2 || menu.linkType === 3,
-      navigable: navigableOf(menu),
+      external: !jumpUrl && (menu.linkType === 2 || menu.linkType === 3),
+      crossShell: jumpUrl !== null,
+      jumpUrl: jumpUrl ?? undefined,
+      navigable: navigableOf(menu, jumpUrl),
       // 真正的层级在下面按可见父链计算：中间层被隐藏/未授权时不应凭空跳一级。
       depth: 0,
       children: [],
@@ -338,7 +354,8 @@ export function findNavTrail(
   const matched: Array<{ node: NavNode; score: number }> = [];
   const walk = (list: NavNode[]) => {
     for (const node of list) {
-      if (!node.external && node.navigable && pathMatches(node.path, pathname)) {
+      // 跨壳行的 `path` 是对方壳的路径，拿它匹配本壳地址只会错命中，直接跳过。
+      if (!node.external && !node.crossShell && node.navigable && pathMatches(node.path, pathname)) {
         matched.push({ node, score: node.path === "/" ? 0 : node.path.length });
       }
       walk(node.children);

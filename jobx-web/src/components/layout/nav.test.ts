@@ -122,6 +122,50 @@ describe("buildNavTree", () => {
   });
 });
 
+describe("跨壳引用行", () => {
+  // 用 "other" 当来源应用编码：两个壳的 VITE_APP_CODE 都不是它，用例在两边都成立。
+  const crossRef = (overrides: Partial<AdmMenuVo> = {}) =>
+    menu({
+      id: "r1",
+      treeCode: "010",
+      name: "任务计划",
+      path: "/jobs",
+      component: "jobs",
+      linkType: 1,
+      refMenuId: "9001",
+      refAppCode: "other",
+      refAppHomeUrl: "/other-web/",
+      ...overrides,
+    });
+
+  it("拼出目标壳地址；本壳没登记它的组件也能点", () => {
+    const [node] = buildNavTree([crossRef()]);
+    expect(node.crossShell).toBe(true);
+    expect(node.external).toBe(false);
+    expect(node.jumpUrl).toBe("/other-web/jobs");
+    expect(node.navigable).toBe(true);
+    // `/jobs` 是对方壳的路由，拿它匹配本壳地址会错命中，必须不参与
+    expect(findNavTrail([node], "/jobs")).toBeNull();
+  });
+
+  it("承载壳没配 home_url 时整行不可导航，交给剪枝回收", () => {
+    const [node] = buildNavTree([crossRef({ refAppHomeUrl: undefined })]);
+    expect(node.crossShell).toBe(false);
+    expect(node.jumpUrl).toBeUndefined();
+    expect(node.navigable).toBe(false);
+    expect(pruneNav([node])).toHaveLength(0);
+  });
+
+  it("引用的目录行只做分组，子项各自带自己的落点", () => {
+    const dir = crossRef({ id: "d", treeCode: "010", name: "任务", path: "" });
+    const leaf = crossRef({ id: "l", treeCode: "010001", name: "计划", path: "/jobs/plan" });
+    const tree = pruneNav(buildNavTree([dir, leaf]));
+    expect(tree).toHaveLength(1);
+    expect(tree[0].navigable).toBe(false);
+    expect(tree[0].children[0].jumpUrl).toBe("/other-web/jobs/plan");
+  });
+});
+
 describe("findNavTrail", () => {
   it("取最长路径匹配，父级不会抢先命中三级菜单", () => {
     const tree = buildNavTree([

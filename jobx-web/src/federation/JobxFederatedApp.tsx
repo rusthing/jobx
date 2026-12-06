@@ -17,9 +17,14 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { AppRoutes } from "@/App";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { ConfirmProvider, ToastProvider } from "@/components/ui/overlay";
+import { markFederated } from "@/lib/shell";
 import { titleOfPath } from "./title";
 import "@/styles.css";
 import "./federation.css";
+
+// 联邦窗口：跨壳引用要新开标签，整页跳会把宿主窗口带走。
+// 这一行必须在模块加载时执行，组件挂载再写就晚了（首帧点击可能已经发生）。
+markFederated();
 
 export interface JobxFederatedProps {
   theme?: "light" | "dark";
