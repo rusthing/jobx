@@ -156,6 +156,15 @@ describe("跨壳引用行", () => {
     expect(pruneNav([node])).toHaveLength(0);
   });
 
+  it("承载壳没配 home_url 时，组件名恰好在本壳登记过也不可点", () => {
+    // 组件名撞车的场景：对方的 `users` 与本壳的 `users` 毫无关系，
+    // 不能因为 registry 里有同名组件就把它当成本壳的一条路由。
+    const [node] = buildNavTree([crossRef({ refAppHomeUrl: undefined, component: "users" })]);
+    expect(node.jumpUrl).toBeUndefined();
+    expect(node.navigable).toBe(false);
+    expect(pruneNav([node])).toHaveLength(0);
+  });
+
   it("引用的目录行只做分组，子项各自带自己的落点", () => {
     const dir = crossRef({ id: "d", treeCode: "010", name: "任务", path: "" });
     const leaf = crossRef({ id: "l", treeCode: "010001", name: "计划", path: "/jobs/plan" });

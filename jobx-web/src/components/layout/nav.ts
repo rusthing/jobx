@@ -36,7 +36,7 @@ import {
   Users,
 } from "lucide-react";
 import type { AdmMenuVo } from "@/lib/types";
-import { crossShellUrlOf } from "@/lib/shell";
+import { crossShellUrlOf, isCrossShell } from "@/lib/shell";
 import { isRegisteredComponent } from "@/pages/registry";
 import { shortId } from "@/lib/utils";
 
@@ -153,6 +153,9 @@ function navigableOf(menu: AdmMenuVo, jumpUrl: string | null): boolean {
   const path = (menu.path ?? "").trim();
   if (!path) return false;
   if (jumpUrl) return true;
+  // 跨壳引用行没有落点就是死入口：`component` 是对方壳的组件名，本壳登记过同名组件
+  // 只是巧合，走过去渲染的是本壳那条不相干的路由。当目录处理，交给 `pruneNav` 剪掉。
+  if (isCrossShell(menu)) return false;
   // 外链 / iframe 可直接生成入口；内链必须已登记组件，且不能是空 component 的目录。
   return menu.linkType !== 1 ? true : isRegisteredComponent(menu.component);
 }

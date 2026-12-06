@@ -59,8 +59,9 @@ export function isCrossShell(menu: RefMenuLike, appCode: string = APP_CODE): boo
  * 跨壳行的落点地址；同壳或非引用行返回 `null`（按原类型走本壳路由）。
  *
  * `refAppHomeUrl` 为空意味着承载壳没配（`adm_app.home_url` 缺失）。此时拼不出
- * 地址，调用方应把这一行当作不可导航——服务端按来源复核时已经会把这类行连同
- * 后代整段剔除，这里只是兜底。
+ * 地址，调用方必须把这一行当作不可导航：`perm-sync` 巡检会把这种配置报成
+ * 「引用行无承载壳」，`nav.ts` 则按目录处理，由 `pruneNav` 剪掉，别让它退化成
+ * 一条指回本壳的假入口。
  */
 export function crossShellUrlOf(menu: RefMenuLike, appCode: string = APP_CODE): string | null {
   // 外链 / iframe 的 `path` 本身就是一个绝对地址，到哪儿都一样开，不必拼壳地址。
