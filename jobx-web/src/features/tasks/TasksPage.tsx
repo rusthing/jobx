@@ -6,7 +6,7 @@ import {
   IconButton,
   Input,
   PageHeader,
-  Panel,
+  Pagination,
   PanelState,
   SearchInput,
   Select,
@@ -154,7 +154,6 @@ export function TasksPage() {
 
   const total = Number(data?.total ?? 0);
   const pageNum = Number(data?.pageNum ?? page);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // 自动刷新会把「最后一页的最后几条」刷走，页码可能越界；夹回有效范围避免空白页
   useEffect(() => {
@@ -171,7 +170,8 @@ export function TasksPage() {
   const closeDetail = useCallback(() => setSelected(null), []);
 
   return (
-    <>
+    // 满高列：PageHeader 自然高，列表卡片吃满剩余高度（adm-web 列表页高度链）
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="执行记录"
         subtitle={
@@ -186,6 +186,11 @@ export function TasksPage() {
                 每 5s 刷新
               </span>
             )}
+            {dataUpdatedAt ? (
+              <span className="ml-2 text-[11.5px] text-muted/80">
+                · 更新于 {formatCompact(dataUpdatedAt)}
+              </span>
+            ) : null}
           </>
         }
         actions={
@@ -206,8 +211,9 @@ export function TasksPage() {
         }
       />
 
-      <Panel className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
             onChange={(value) => {
@@ -299,75 +305,80 @@ export function TasksPage() {
           )}
         </div>
 
+        {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
         {error ? (
-          <PanelState
-            icon={<CircleSlash className="size-4" />}
-            title="执行记录加载失败"
-            description={error.message}
-            action={
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => refetch()}>
-                  重试
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                  切换到演示数据
-                </Button>
-              </div>
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<CircleSlash className="size-4" />}
+              title="执行记录加载失败"
+              description={error.message}
+              action={
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => refetch()}>
+                    重试
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                    切换到演示数据
+                  </Button>
+                </div>
+              }
+            />
+          </div>
         ) : isLoading ? (
-          <div className="space-y-2 p-4">
+          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
             {Array.from({ length: 8 }).map((_, index) => (
               <Skeleton key={index} className="h-11" />
             ))}
           </div>
         ) : !data || data.list.length === 0 ? (
-          <PanelState
-            icon={<Activity className="size-4" />}
-            title="没有执行记录"
-            description={
-              filtered
-                ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
-                : "还没有分派过任务。"
-            }
-            action={
-              filtered ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setStatus("all");
-                    setTaskType("all");
-                    setExecutor("all");
-                    setRange("all");
-                    setRangeStart(null);
-                    setRangeEnd(null);
-                    setCustomStart("");
-                    setCustomEnd("");
-                    setKeywordInput("");
-                    setPage(1);
-                  }}
-                >
-                  清空筛选
-                </Button>
-              ) : undefined
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<Activity className="size-4" />}
+              title="没有执行记录"
+              description={
+                filtered
+                  ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
+                  : "还没有分派过任务。"
+              }
+              action={
+                filtered ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setStatus("all");
+                      setTaskType("all");
+                      setExecutor("all");
+                      setRange("all");
+                      setRangeStart(null);
+                      setRangeEnd(null);
+                      setCustomStart("");
+                      setCustomEnd("");
+                      setKeywordInput("");
+                      setPage(1);
+                    }}
+                  >
+                    清空筛选
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
         ) : (
           <div
-            className="overflow-x-auto"
+            className="table-head min-h-0 flex-1 overflow-auto"
             tabIndex={0}
             role="region"
             aria-label="执行记录表格，可横向滚动"
           >
             <table className="w-full min-w-[940px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
-                  <th className="col-sticky px-3 py-2 font-medium">任务计划</th>
-                  <th className="px-4 py-2 font-medium">状态</th>
-                  <th className="px-3 py-2 font-medium">执行器</th>
-                  <th className="px-3 py-2 text-right font-medium">分派时间</th>
-                  <th className="px-3 py-2 text-right font-medium">执行开始</th>
-                  <th className="px-3 py-2 text-right font-medium">耗时</th>
+                <tr className="border-b border-line text-[11px] text-ink-soft">
+                  <th className="col-sticky px-3 py-2 font-semibold">任务计划</th>
+                  <th className="px-4 py-2 font-semibold">状态</th>
+                  <th className="px-3 py-2 font-semibold">执行器</th>
+                  <th className="px-3 py-2 text-right font-semibold">分派时间</th>
+                  <th className="px-3 py-2 text-right font-semibold">执行开始</th>
+                  <th className="w-[92px] px-3 py-2 text-right font-semibold">耗时</th>
                   <th className="col-sticky-right w-[96px] px-4 py-2" />
                 </tr>
               </thead>
@@ -394,7 +405,7 @@ export function TasksPage() {
                           openDetail(task);
                         }
                       }}
-                      className="cursor-pointer transition-colors hover:bg-sunken/50 focus-visible:bg-sunken/50"
+                      className="cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"
                     >
                       <td className="col-sticky max-w-[240px] px-3 py-2.5">
                         <div className="truncate text-[12.5px] font-medium text-ink">
@@ -493,40 +504,16 @@ export function TasksPage() {
         )}
 
         {data && Number(data.total) > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-[11.5px] text-muted">
-            <span className="tnum">
-              第 {(pageNum - 1) * PAGE_SIZE + 1}–{Math.min(pageNum * PAGE_SIZE, total)} 条 / 共{" "}
-              {total} 条
-              {dataUpdatedAt ? (
-                <span className="ml-2 text-[10.5px] text-muted/70">
-                  · 更新于 {formatCompact(dataUpdatedAt)}
-                </span>
-              ) : null}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="xs"
-                className="min-h-9 md:min-h-0"
-                disabled={pageNum <= 1}
-                onClick={() => setPage(pageNum - 1)}
-              >
-                上一页
-              </Button>
-              <span className="tnum px-1 font-mono text-[11px] text-ink-soft">
-                {pageNum} / {totalPages}
-              </span>
-              <Button
-                size="xs"
-                className="min-h-9 md:min-h-0"
-                disabled={pageNum >= totalPages}
-                onClick={() => setPage(pageNum + 1)}
-              >
-                下一页
-              </Button>
-            </div>
+          <div className="shrink-0">
+            <Pagination
+              page={pageNum}
+              size={PAGE_SIZE}
+              total={Number(data.total)}
+              onChange={setPage}
+            />
           </div>
         )}
-      </Panel>
+      </section>
 
       <TaskDetailDrawer
         task={detail.data ?? selected}
@@ -537,6 +524,6 @@ export function TasksPage() {
         }
         onClose={closeDetail}
       />
-    </>
+    </div>
   );
 }

@@ -241,7 +241,7 @@
   }
 
   tr:hover > .col-sticky {
-    background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
+    background: var(--color-row-hover);
   }
 
   /*
@@ -271,7 +271,26 @@
 
   tr:hover > .col-sticky-right,
   tr:hover > .col-sticky-right-offset {
-    background: color-mix(in srgb, var(--color-sunken) 50%, var(--color-surface));
+    background: var(--color-row-hover);
+  }
+
+  /*
+   * 表格吸顶表头：列表页卡片内部纵向滚动时表头留在顶部（数据多时尤其需要）。
+   * 层级从低到高：表体单元格(1) → 普通表头(3) → 首列/末列表头(5)。
+   * 首末列是双向 sticky，层级必须压过普通表头，否则横向滚动时会被相邻列盖住；
+   * 因此这里的选择器带上前缀类，故意比 `thead .col-sticky` 多一个类选择器。
+   */
+  .table-head thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--color-sunken);
+  }
+
+  .table-head thead .col-sticky,
+  .table-head thead .col-sticky-right,
+  .table-head thead .col-sticky-right-offset {
+    z-index: 5;
   }
 
   /* 实时状态点：current扩散一圈，给「运行中 / 实时」这类指示灯用 */

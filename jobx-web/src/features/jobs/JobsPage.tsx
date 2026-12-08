@@ -17,7 +17,7 @@ import {
   CopyButton,
   IconButton,
   PageHeader,
-  Panel,
+  Pagination,
   PanelState,
   SearchInput,
   Select,
@@ -181,7 +181,6 @@ export function JobsPage() {
 
   const total = Number(data?.total ?? 0);
   const pageNum = Number(data?.pageNum ?? page);
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const resetPage = () => setPage(1);
 
@@ -273,7 +272,8 @@ export function JobsPage() {
   }, [isEditMode]);
 
   return (
-    <>
+    // 满高列：PageHeader 自然高，列表卡片吃满剩余高度（adm-web 列表页高度链）
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="任务计划"
         subtitle={
@@ -292,8 +292,9 @@ export function JobsPage() {
         }
       />
 
-      <Panel className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
             onChange={(value) => {
@@ -406,83 +407,88 @@ export function JobsPage() {
           </button>
         </div>
 
+        {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
         {error ? (
-          <PanelState
-            icon={<CircleSlash className="size-4" />}
-            title="计划列表加载失败"
-            description={error.message}
-            action={
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => refetch()}>
-                  重试
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                  切换到演示数据
-                </Button>
-              </div>
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<CircleSlash className="size-4" />}
+              title="计划列表加载失败"
+              description={error.message}
+              action={
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => refetch()}>
+                    重试
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                    切换到演示数据
+                  </Button>
+                </div>
+              }
+            />
+          </div>
         ) : isLoading ? (
-          <div className="space-y-2 p-4">
+          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
             {Array.from({ length: 6 }).map((_, index) => (
               <Skeleton key={index} className="h-12" />
             ))}
           </div>
         ) : !data || data.list.length === 0 ? (
-          <PanelState
-            icon={<Search className="size-4" />}
-            title={filtered ? "没有符合条件的计划" : "还没有任务计划"}
-            description={
-              filtered
-                ? "换个关键词或清空筛选条件再试。"
-                : "创建第一条计划：选定执行器编码，再用 cron 或固定间隔描述它该多久跑一次。"
-            }
-            action={
-              filtered ? (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setKeywordInput("");
-                    setType("all");
-                    setEnabled("all");
-                    setExecutor("all");
-                    setGroup("all");
-                    setRange("all");
-                    setRangeStart(null);
-                    setPage(1);
-                  }}
-                >
-                  清空筛选
-                </Button>
-              ) : (
-                <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-                  新建计划
-                </Button>
-              )
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<Search className="size-4" />}
+              title={filtered ? "没有符合条件的计划" : "还没有任务计划"}
+              description={
+                filtered
+                  ? "换个关键词或清空筛选条件再试。"
+                  : "创建第一条计划：选定执行器编码，再用 cron 或固定间隔描述它该多久跑一次。"
+              }
+              action={
+                filtered ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setKeywordInput("");
+                      setType("all");
+                      setEnabled("all");
+                      setExecutor("all");
+                      setGroup("all");
+                      setRange("all");
+                      setRangeStart(null);
+                      setPage(1);
+                    }}
+                  >
+                    清空筛选
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
+                    新建计划
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : (
           <div
-            className="overflow-x-auto"
+            className="table-head min-h-0 flex-1 overflow-auto"
             tabIndex={0}
             role="region"
             aria-label="任务计划表格，可横向滚动"
           >
             <table className="w-full min-w-[1200px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
-                  <th className="col-sticky px-4 py-2 font-medium">计划</th>
-                  <th className="px-3 py-2 font-medium">分组</th>
-                  <th className="px-3 py-2 font-medium">执行器</th>
-                  <th className="px-3 py-2 font-medium">调度</th>
-                  <th className="px-3 py-2 text-right font-medium">下次分派</th>
+                <tr className="border-b border-line text-[11px] text-ink-soft">
+                  <th className="col-sticky px-4 py-2 font-semibold">计划</th>
+                  <th className="px-3 py-2 font-semibold">分组</th>
+                  <th className="px-3 py-2 font-semibold">执行器</th>
+                  <th className="w-[168px] px-3 py-2 font-semibold">调度</th>
+                  <th className="w-[120px] px-3 py-2 text-right font-semibold">下次分派</th>
                   <th
-                    className="col-sticky-right-offset w-[92px] px-3 py-2 font-medium"
+                    className="col-sticky-right-offset w-[92px] px-3 py-2 font-semibold"
                     style={{ right: 132 }}
                   >
                     状态
                   </th>
-                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-medium">
+                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-semibold">
                     操作
                   </th>
                 </tr>
@@ -495,7 +501,7 @@ export function JobsPage() {
                     <tr
                       key={job.id}
                       className={cn(
-                        "group transition-colors hover:bg-sunken/50",
+                        "group transition-colors hover:bg-row-hover",
                         disabled && "opacity-[0.72]",
                       )}
                     >
@@ -610,37 +616,18 @@ export function JobsPage() {
         )}
 
         {data && Number(data.total) > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-[11.5px] text-muted">
-            <span className="tnum">
-              第 {(pageNum - 1) * PAGE_SIZE + 1}–{Math.min(pageNum * PAGE_SIZE, total)} 条 / 共 {total}{" "}
-              条
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                size="xs"
-                className="min-h-9 md:min-h-0"
-                disabled={pageNum <= 1}
-                onClick={() => setPage(pageNum - 1)}
-              >
-                上一页
-              </Button>
-              <span className="tnum px-1 font-mono text-[11px] text-ink-soft">
-                {pageNum} / {totalPages}
-              </span>
-              <Button
-                size="xs"
-                className="min-h-9 md:min-h-0"
-                disabled={pageNum >= totalPages}
-                onClick={() => setPage(pageNum + 1)}
-              >
-                下一页
-              </Button>
-            </div>
+          <div className="shrink-0">
+            <Pagination
+              page={pageNum}
+              size={PAGE_SIZE}
+              total={Number(data.total)}
+              onChange={setPage}
+            />
           </div>
         )}
-      </Panel>
+      </section>
 
-      <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
+      <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
         <Badge tone="neutral" mono>
           next_assign_ms
         </Badge>
@@ -657,6 +644,6 @@ export function JobsPage() {
         onSubmit={submitEditor}
         onTrigger={triggerEditor}
       />
-    </>
+    </div>
   );
 }

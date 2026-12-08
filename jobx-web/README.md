@@ -171,11 +171,17 @@ src/
 
 展示口径统一在 `src/lib/time.ts`、`src/lib/utils.ts` 和 `src/components/domain.tsx`：空值一律 `--`（不用破折号/空字符串），长 ID 列表内截断并保留完整 `title`，毫秒时间戳按本地时区展示，负数耗时不出负数，24h 成功率在没有已完成样本时显示 `--` 而不是 100%。表格横向滚动时首列固定，键盘用户 Tab 到行后按 Enter/Space 打开详情。
 
+列表页（任务计划 / 执行记录 / 计划分组）走 adm-web 的**满高布局**，新加列表页照这条链写：
+页面根 `div.flex.min-h-0.flex-1.flex-col` → 卡片 `section.flex.min-h-0.flex-1.flex-col.overflow-hidden` →
+工具栏 `shrink-0` / 表格体 `div.table-head.min-h-0.flex-1.overflow-auto` / 分页 `shrink-0`。
+只有表格体在卡片内部滚动，表头由 `.table-head thead th` 吸顶（首末列层级更高，横向滚动不会被邻列盖住）；
+空态、加载、错误三态要包进表格槽位里居中，否则撑满后它们会贴在卡片顶部。缺 `min-h-0` 会退化成整页滚动。
+
 技术栈：React 19 + TypeScript + Vite + Tailwind CSS v4 + TanStack Query + Module Federation（远程模块名 `jobx-web`，暴露 `./jobx-app`，可被 adm-web 宿主加载）。没有 UI 组件库和图表库——面板、抽屉、堆叠柱、命令面板都是与 adm-web 共用的自有代码，样式令牌集中在 `styles.css` 的 `@theme` 里。
 
 ## 已知边界
 
 - 统计是**浏览器侧聚合**（最近 1200 条执行记录）。后端没有统计接口，界面如实标注口径，不把样本当全量。
 - 登录、权限、菜单全部依赖 adm-svr：它不可达时 live 模式会停在「权限加载失败」重试页，只有演示数据模式能靠内置菜单继续浏览（见上）。`jobx-svr` 自身仍按 `X-User-Id` 信任头部，真正的鉴权在网关 / adm 侧完成，这一点与 adm-web 一致。
-- 移动端没有侧边栏，改为顶栏下方的横向页面导航；表格右侧操作区与分页按钮在窄屏下保持 36–44px 的触控高度，首列固定便于横向滑动时定位计划。
+- 移动端没有侧边栏，改为顶栏下方的横向页面导航；表格右侧操作区在窄屏下保持 36–44px 的触控高度，首列固定便于横向滑动时定位计划（分页用 adm 统一的 `Pagination`，按钮 32px 高）。
 - 轮询而非推送。执行记录页 5s、其余 15s，页面隐藏时 `useNow` 停表、React Query 自动暂停。

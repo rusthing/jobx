@@ -7,7 +7,6 @@ import {
   IconButton,
   Input,
   PageHeader,
-  Panel,
   PanelState,
   SearchInput,
   Skeleton,
@@ -143,7 +142,8 @@ export function GroupsPage() {
   const total = data?.length ?? 0;
 
   return (
-    <>
+    // 满高列：PageHeader 自然高，列表卡片吃满剩余高度（adm-web 列表页高度链）
+    <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="计划分组"
         subtitle={
@@ -161,8 +161,9 @@ export function GroupsPage() {
         }
       />
 
-      <Panel className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+      {/* 列表卡片：工具栏 / 表格体两段，表格体内部滚动 */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
             onChange={setKeywordInput}
@@ -177,59 +178,69 @@ export function GroupsPage() {
           </span>
         </div>
 
+        {/* 空 / 载 / 错三态都落在表格槽位里居中 */}
         {error ? (
-          <PanelState
-            icon={<CircleSlash className="size-4" />}
-            title="分组列表加载失败"
-            description={error.message}
-            action={
-              <div className="flex gap-2">
-                <Button size="sm" onClick={() => refetch()}>
-                  重试
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                  切换到演示数据
-                </Button>
-              </div>
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<CircleSlash className="size-4" />}
+              title="分组列表加载失败"
+              description={error.message}
+              action={
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => refetch()}>
+                    重试
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                    切换到演示数据
+                  </Button>
+                </div>
+              }
+            />
+          </div>
         ) : isLoading ? (
-          <div className="space-y-2 p-4">
+          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
             {Array.from({ length: 4 }).map((_, index) => (
               <Skeleton key={index} className="h-12" />
             ))}
           </div>
         ) : groups.length === 0 ? (
-          <PanelState
-            icon={<Search className="size-4" />}
-            title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
-            description={
-              keywordInput.trim()
-                ? "换个关键词再试。"
-                : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
-            }
-            action={
-              keywordInput.trim() ? (
-                <Button size="sm" onClick={() => setKeywordInput("")}>
-                  清空搜索
-                </Button>
-              ) : (
-                <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-                  新建分组
-                </Button>
-              )
-            }
-          />
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
+            <PanelState
+              icon={<Search className="size-4" />}
+              title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
+              description={
+                keywordInput.trim()
+                  ? "换个关键词再试。"
+                  : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
+              }
+              action={
+                keywordInput.trim() ? (
+                  <Button size="sm" onClick={() => setKeywordInput("")}>
+                    清空搜索
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
+                    新建分组
+                  </Button>
+                )
+              }
+            />
+          </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className="table-head min-h-0 flex-1 overflow-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="计划分组表格，可横向滚动"
+          >
             <table className="w-full min-w-[900px] border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-sunken/60 text-[11px] text-muted">
-                  <th className="col-sticky px-4 py-2 font-medium">分组</th>
-                  <th className="px-3 py-2 font-medium">备注</th>
-                  <th className="px-3 py-2 font-medium">计划数</th>
-                  <th className="px-3 py-2 font-medium">更新时间</th>
-                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-medium">
+                <tr className="border-b border-line text-[11px] text-ink-soft">
+                  <th className="col-sticky px-4 py-2 font-semibold">分组</th>
+                  <th className="px-3 py-2 font-semibold">备注</th>
+                  <th className="px-3 py-2 font-semibold">计划数</th>
+                  <th className="px-3 py-2 font-semibold">更新时间</th>
+                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-semibold">
                     操作
                   </th>
                 </tr>
@@ -238,7 +249,7 @@ export function GroupsPage() {
                 {groups.map((group) => {
                   const count = jobCounts.get(group.id) ?? 0;
                   return (
-                    <tr key={group.id} className="group transition-colors hover:bg-sunken/50">
+                    <tr key={group.id} className="group transition-colors hover:bg-row-hover">
                       <td className="col-sticky max-w-[260px] px-4 py-2.5">
                         <button
                           type="button"
@@ -300,9 +311,9 @@ export function GroupsPage() {
             </table>
           </div>
         )}
-      </Panel>
+      </section>
 
-      <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
+      <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
         删除受外键保护：分组下仍有计划时服务端会拒绝（<code className="font-mono text-[11px]">on delete restrict</code>），
         先把计划移到别的组或归为未分组。
       </p>
@@ -350,6 +361,6 @@ export function GroupsPage() {
           </Field>
         </div>
       </Drawer>
-    </>
+    </div>
   );
 }
