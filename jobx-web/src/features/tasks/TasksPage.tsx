@@ -370,19 +370,19 @@ export function TasksPage() {
             role="region"
             aria-label="执行记录表格，可横向滚动"
           >
-            <table className="w-full min-w-[940px] border-collapse text-left">
+            <table className="w-full min-w-[940px] border-separate border-spacing-0 text-left">
               <thead>
-                <tr className="border-b border-line text-[11px] text-ink-soft">
+                <tr className="text-[11px] text-ink-soft">
                   <th className="col-sticky px-3 py-2 font-semibold">任务计划</th>
                   <th className="px-4 py-2 font-semibold">状态</th>
                   <th className="px-3 py-2 font-semibold">执行器</th>
-                  <th className="px-3 py-2 text-right font-semibold">分派时间</th>
-                  <th className="px-3 py-2 text-right font-semibold">执行开始</th>
-                  <th className="w-[92px] px-3 py-2 text-right font-semibold">耗时</th>
+                  <th className="px-3 py-2 font-semibold">分派时间</th>
+                  <th className="px-3 py-2 font-semibold">执行开始</th>
+                  <th className="w-[92px] px-3 py-2 font-semibold">耗时</th>
                   <th className="col-sticky-right w-[96px] px-4 py-2" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/70">
+              <tbody>
                 {data.list.map((task) => {
                   const job = task.jobId ? jobById.get(task.jobId) : undefined;
                   const start = toMs(task.execStartMs);

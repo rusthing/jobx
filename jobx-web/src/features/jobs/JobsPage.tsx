@@ -474,26 +474,26 @@ export function JobsPage() {
             role="region"
             aria-label="任务计划表格，可横向滚动"
           >
-            <table className="w-full min-w-[1200px] border-collapse text-left">
+            <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left">
               <thead>
-                <tr className="border-b border-line text-[11px] text-ink-soft">
+                <tr className="text-[11px] text-ink-soft">
                   <th className="col-sticky px-4 py-2 font-semibold">计划</th>
                   <th className="px-3 py-2 font-semibold">分组</th>
                   <th className="px-3 py-2 font-semibold">执行器</th>
                   <th className="w-[168px] px-3 py-2 font-semibold">调度</th>
-                  <th className="w-[120px] px-3 py-2 text-right font-semibold">下次分派</th>
+                  <th className="w-[120px] px-3 py-2 font-semibold">下次分派</th>
                   <th
                     className="col-sticky-right-offset w-[92px] px-3 py-2 font-semibold"
                     style={{ right: 132 }}
                   >
                     状态
                   </th>
-                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-semibold">
+                  <th className="col-sticky-right w-[132px] px-4 py-2 font-semibold">
                     操作
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/70">
+              <tbody>
                 {data.list.map((job) => {
                   const next = job.nextAssignMs;
                   const disabled = !job.enabled;

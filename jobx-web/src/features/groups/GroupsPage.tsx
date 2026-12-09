@@ -233,19 +233,19 @@ export function GroupsPage() {
             role="region"
             aria-label="计划分组表格，可横向滚动"
           >
-            <table className="w-full min-w-[900px] border-collapse text-left">
+            <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
               <thead>
-                <tr className="border-b border-line text-[11px] text-ink-soft">
+                <tr className="text-[11px] text-ink-soft">
                   <th className="col-sticky px-4 py-2 font-semibold">分组</th>
                   <th className="px-3 py-2 font-semibold">备注</th>
                   <th className="px-3 py-2 font-semibold">计划数</th>
                   <th className="px-3 py-2 font-semibold">更新时间</th>
-                  <th className="col-sticky-right w-[132px] px-4 py-2 text-right font-semibold">
+                  <th className="col-sticky-right w-[132px] px-4 py-2 font-semibold">
                     操作
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/70">
+              <tbody>
                 {groups.map((group) => {
                   const count = jobCounts.get(group.id) ?? 0;
                   return (
