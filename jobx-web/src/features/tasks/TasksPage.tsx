@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
+import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useTablePrefs } from "@/lib/table-prefs";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
 import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
@@ -73,6 +75,17 @@ export function TasksPage() {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [page, setPage] = useState(1);
+  const { prefs, hidden, setHidden } = useTablePrefs("tasks");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
+  const HIDEABLE_COLUMNS: TableColumnOption[] = [
+    { key: "col3", label: "状态" },
+    { key: "col4", label: "执行器" },
+    { key: "col5", label: "分派时间" },
+    { key: "col6", label: "执行开始" },
+    { key: "col7", label: "耗时" },
+  ];
   const [auto, setAuto] = useState(true);
   const [selected, setSelected] = useState<Task | null>(null);
   const [sort, setSort] = useState<TableSort | null>(null);
@@ -112,6 +125,21 @@ export function TasksPage() {
     setPage(1);
   };
 
+  // 重置：条件、时间窗口、排序一次清掉，页码回到第 1 页（「查询」在 jobx 是即时查询，故只留重置）
+  const resetFilters = () => {
+    setKeywordInput("");
+    setStatus("all");
+    setTaskType("all");
+    setExecutor("all");
+    setRange("all");
+    setRangeStart(null);
+    setRangeEnd(null);
+    setCustomStart("");
+    setCustomEnd("");
+    setSort(null);
+    setPage(1);
+  };
+
   // 深链参数消费后只删除 status，避免把同时存在的其它参数（如 job）一并冲掉
   useEffect(() => {
     if (!searchParams.has("status")) return;
@@ -143,7 +171,7 @@ export function TasksPage() {
     [keyword, status, taskType, executor, rangeStart, rangeEnd, page, sort],
   );
 
-  const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, {
+  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } = useTasksPage(query, {
     poll: auto,
   });
   const allJobs = useAllJobs();
@@ -219,7 +247,12 @@ export function TasksPage() {
       />
 
       {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+      <section
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel",
+          fullscreen && "fixed inset-0 z-[70] rounded-none",
+        )}
+      >
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
@@ -310,6 +343,26 @@ export function TasksPage() {
               </Button>
             </div>
           )}
+
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            重置
+          </Button>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
+            <span className="hidden shrink-0 text-[11.5px] whitespace-nowrap text-muted tabular-nums sm:inline">
+              共 {total} 条
+            </span>
+            <TableTools
+              columns={HIDEABLE_COLUMNS}
+              hidden={hidden}
+              onHiddenChange={setHidden}
+              onRefresh={() => void refetch()}
+              refreshing={isFetching}
+              fullscreen={fullscreen}
+              onToggleFullscreen={() => setFullscreen((current) => !current)}
+              density={prefs.density}
+            />
+          </div>
         </div>
 
         {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
@@ -377,9 +430,14 @@ export function TasksPage() {
             role="region"
             aria-label="执行记录表格，可横向滚动"
           >
-            <table className="w-full min-w-[940px] border-separate border-spacing-0 text-left">
+            <table
+                className="w-full min-w-[940px] border-separate border-spacing-0 text-left"
+                data-density={prefs.density}
+                data-hide={hidden.join(" ")}
+              >
               <thead>
                 <tr className="text-[11px] text-ink-soft">
+                  <th className="col-seq px-2 py-2 font-semibold">序号</th>
                   <th className="col-sticky px-3 py-2 font-semibold">任务计划</th>
                   <SortTh className="px-4" label="状态" field="status" sort={sort} onSort={changeSort} />
                   <SortTh label="执行器" field="executor_code" sort={sort} onSort={changeSort} />
@@ -390,7 +448,7 @@ export function TasksPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.list.map((task) => {
+                {data.list.map((task, index) => {
                   const job = task.jobId ? jobById.get(task.jobId) : undefined;
                   const start = toMs(task.execStartMs);
                   const end = toMs(task.execEndMs);
@@ -414,6 +472,7 @@ export function TasksPage() {
                       }}
                       className="cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"
                     >
+                      <td className="col-seq px-2 py-2.5">{index + 1}</td>
                       <td className="col-sticky max-w-[240px] px-3 py-2.5">
                         <div className="truncate text-[12.5px] font-medium text-ink">
                           {job?.name ??

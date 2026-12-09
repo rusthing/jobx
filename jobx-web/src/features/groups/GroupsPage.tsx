@@ -14,11 +14,13 @@ import {
 } from "@/components/ui/primitives";
 import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
 import { SortTh, nextSort, type TableSort } from "@/components/ui/table-sort";
+import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useTablePrefs } from "@/lib/table-prefs";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { setDataMode, type Group } from "@/lib/api";
 import { formatCompact, formatRelative } from "@/lib/time";
-import { shortId } from "@/lib/utils";
+import { cn, shortId } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 
 type Editor = { mode: "new" } | { mode: "edit"; group: Group } | null;
@@ -41,12 +43,23 @@ export function GroupsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [keywordInput, setKeywordInput] = useState("");
+  // 即时查询 + 重置：jobx 不再有「查询」按钮，重置把关键字与排序一次清掉
+
   const [sort, setSort] = useState<TableSort | null>(null);
   const [editor, setEditor] = useState<Editor>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const confirm = useConfirm();
 
-  const { data, isLoading, error, refetch } = useAllGroups();
+  const { data, isLoading, isFetching, error, refetch } = useAllGroups();
+  const { prefs, hidden, setHidden } = useTablePrefs("groups");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
+  const HIDEABLE_COLUMNS: TableColumnOption[] = [
+    { key: "col3", label: "备注" },
+    { key: "col4", label: "计划数" },
+    { key: "col5", label: "更新时间" },
+  ];
   const allJobs = useAllJobs();
   const { create, update, remove } = useGroupMutations();
 
@@ -97,6 +110,11 @@ export function GroupsPage() {
     }
     return counts;
   }, [allJobs.data]);
+
+  const resetFilters = () => {
+    setKeywordInput("");
+    setSort(null);
+  };
 
   const openNew = () => {
     setForm(EMPTY_FORM);
@@ -171,7 +189,12 @@ export function GroupsPage() {
       />
 
       {/* 列表卡片：工具栏 / 表格体两段，表格体内部滚动 */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+      <section
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel",
+          fullscreen && "fixed inset-0 z-[70] rounded-none",
+        )}
+      >
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
@@ -181,10 +204,25 @@ export function GroupsPage() {
             size="md"
             className="min-w-[200px] flex-1"
           />
-          <span className="ml-auto text-[11px] text-muted">
-            共 <span className="tnum font-mono text-ink-soft">{groups.length}</span> 个
-            {keywordInput.trim() ? "（已过滤）" : ""}
-          </span>
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            重置
+          </Button>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
+            <span className="hidden shrink-0 text-[11.5px] whitespace-nowrap text-muted tabular-nums sm:inline">
+              共 {groups.length} 条
+            </span>
+            <TableTools
+              columns={HIDEABLE_COLUMNS}
+              hidden={hidden}
+              onHiddenChange={setHidden}
+              onRefresh={() => void refetch()}
+              refreshing={isFetching}
+              fullscreen={fullscreen}
+              onToggleFullscreen={() => setFullscreen((current) => !current)}
+              density={prefs.density}
+            />
+          </div>
         </div>
 
         {/* 空 / 载 / 错三态都落在表格槽位里居中 */}
@@ -242,9 +280,14 @@ export function GroupsPage() {
             role="region"
             aria-label="计划分组表格，可横向滚动"
           >
-            <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
+            <table
+                className="w-full min-w-[900px] border-separate border-spacing-0 text-left"
+                data-density={prefs.density}
+                data-hide={hidden.join(" ")}
+              >
               <thead>
                 <tr className="text-[11px] text-ink-soft">
+                  <th className="col-seq px-2 py-2 font-semibold">序号</th>
                   <SortTh
                     className="col-sticky px-4"
                     label="分组"
@@ -266,10 +309,11 @@ export function GroupsPage() {
                 </tr>
               </thead>
               <tbody>
-                {groups.map((group) => {
+                {groups.map((group, index) => {
                   const count = jobCounts.get(group.id) ?? 0;
                   return (
                     <tr key={group.id} className="group transition-colors hover:bg-row-hover">
+                      <td className="col-seq px-2 py-2.5">{index + 1}</td>
                       <td className="col-sticky max-w-[260px] px-4 py-2.5">
                         <button
                           type="button"

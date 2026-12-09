@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
+import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useTablePrefs } from "@/lib/table-prefs";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
 import {
@@ -76,6 +78,17 @@ export function JobsPage() {
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<TableSort | null>(null);
+  const { prefs, hidden, setHidden } = useTablePrefs("jobs");
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
+  const HIDEABLE_COLUMNS: TableColumnOption[] = [
+    { key: "col3", label: "分组" },
+    { key: "col4", label: "执行器" },
+    { key: "col5", label: "调度" },
+    { key: "col6", label: "下次分派" },
+    { key: "col7", label: "状态" },
+  ];
 
   const changeRange = (next: TimeRange) => {
     setRange(next);
@@ -103,7 +116,20 @@ export function JobsPage() {
     [keyword, type, enabled, executor, group, rangeStart, page, sort],
   );
 
-  const { data, isLoading, error, refetch } = useJobsPage(query);
+  const { data, isLoading, isFetching, error, refetch } = useJobsPage(query);
+
+  // 重置：关键字、筛选、时间窗口、排序一次清掉，页码回第 1 页（jobx 是即时查询，只需要重置）
+  const resetFilters = () => {
+    setKeywordInput("");
+    setType("all");
+    setEnabled("all");
+    setExecutor("all");
+    setGroup("all");
+    setRange("all");
+    setRangeStart(null);
+    setSort(null);
+    resetPage();
+  };
   const allJobs = useAllJobs();
   const allGroups = useAllGroups();
   const { create, update, remove, trigger, setEnabled: toggleEnabledMutation } = useJobMutations();
@@ -315,7 +341,12 @@ export function JobsPage() {
       />
 
       {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+      <section
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel",
+          fullscreen && "fixed inset-0 z-[70] rounded-none",
+        )}
+      >
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
           <SearchInput
             value={keywordInput}
@@ -410,6 +441,26 @@ export function JobsPage() {
             管理分组
           </Link>
 
+          <Button size="sm" variant="ghost" onClick={resetFilters}>
+            重置
+          </Button>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
+            <span className="hidden shrink-0 text-[11.5px] whitespace-nowrap text-muted tabular-nums sm:inline">
+              共 {total} 条
+            </span>
+            <TableTools
+              columns={HIDEABLE_COLUMNS}
+              hidden={hidden}
+              onHiddenChange={setHidden}
+              onRefresh={() => void refetch()}
+              refreshing={isFetching}
+              fullscreen={fullscreen}
+              onToggleFullscreen={() => setFullscreen((current) => !current)}
+              density={prefs.density}
+            />
+          </div>
+
         </div>
 
         {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
@@ -479,9 +530,14 @@ export function JobsPage() {
             role="region"
             aria-label="任务计划表格，可横向滚动"
           >
-            <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left">
+            <table
+                className="w-full min-w-[1200px] border-separate border-spacing-0 text-left"
+                data-density={prefs.density}
+                data-hide={hidden.join(" ")}
+              >
               <thead>
                 <tr className="text-[11px] text-ink-soft">
+                  <th className="col-seq px-2 py-2 font-semibold">序号</th>
                   <SortTh className="col-sticky px-4" label="计划" field="name" sort={sort} onSort={changeSort} />
                   <SortTh label="分组" field="group_id" sort={sort} onSort={changeSort} />
                   <SortTh label="执行器" field="executor_code" sort={sort} onSort={changeSort} />
@@ -508,7 +564,7 @@ export function JobsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.list.map((job) => {
+                {data.list.map((job, index) => {
                   const next = job.nextAssignMs;
                   const disabled = !job.enabled;
                   return (
@@ -519,6 +575,7 @@ export function JobsPage() {
                         disabled && "opacity-[0.72]",
                       )}
                     >
+                      <td className="col-seq px-2 py-2.5">{index + 1}</td>
                       <td className="col-sticky max-w-[190px] px-4 py-2.5 md:max-w-[300px]">
                         <div className="flex items-center gap-1.5">
                           <button

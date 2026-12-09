@@ -8,3 +8,6 @@ storage
 *.pdb
 
 .DS_Store
+
+# 构建缓存（module federation 诊断）
+**/.mf/

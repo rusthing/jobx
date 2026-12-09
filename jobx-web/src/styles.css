@@ -227,9 +227,31 @@
    * 表格首列固定：横向滚动时身份列（计划 / 分组 / 任务名）始终可见。
    * 背景必须是不透明的，否则滚动内容会透出来；hover 时同步换成 hover 色。
    */
-  .col-sticky {
+  .col-seq {
     position: sticky;
     left: 0;
+    z-index: 15;
+    width: 48px;
+    min-width: 48px;
+    background: var(--color-surface);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-muted);
+  }
+
+  thead .col-seq {
+    z-index: 40;
+    background: var(--color-sunken);
+  }
+
+  tr:hover > .col-seq {
+    background: var(--color-row-hover);
+  }
+
+  .col-sticky {
+    position: sticky;
+    /* 序号列占最左 48px，首业务列紧贴其右侧 */
+    left: 48px;
     z-index: 15;
     background: var(--color-surface);
     box-shadow: 1px 0 0 var(--color-line);
@@ -298,6 +320,7 @@
     border-bottom: 1px solid color-mix(in srgb, var(--color-line) 80%, transparent);
   }
 
+  .table-head thead .col-seq,
   .table-head thead .col-sticky,
   .table-head thead .col-sticky-right,
   .table-head thead .col-sticky-right-offset {
@@ -365,4 +388,64 @@
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+/* 表格紧凑程度：由 TableTools 写进 localStorage，表格用 data-density 表达。
+   必须在 @layer 之外——单元格自带 py-2 属于 utilities 层，写进 base 会被盖掉。 */
+.table-head table[data-density="middle"] > tbody > tr > td {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.table-head table[data-density="compact"] > tbody > tr > td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.table-head table[data-density="compact"] > thead > tr > th {
+  height: 30px;
+}
+
+.table-head table[data-hide~="col2"] > thead > tr > :nth-child(2),
+.table-head table[data-hide~="col2"] > tbody > tr > :nth-child(2) {
+  display: none;
+}
+.table-head table[data-hide~="col3"] > thead > tr > :nth-child(3),
+.table-head table[data-hide~="col3"] > tbody > tr > :nth-child(3) {
+  display: none;
+}
+.table-head table[data-hide~="col4"] > thead > tr > :nth-child(4),
+.table-head table[data-hide~="col4"] > tbody > tr > :nth-child(4) {
+  display: none;
+}
+.table-head table[data-hide~="col5"] > thead > tr > :nth-child(5),
+.table-head table[data-hide~="col5"] > tbody > tr > :nth-child(5) {
+  display: none;
+}
+.table-head table[data-hide~="col6"] > thead > tr > :nth-child(6),
+.table-head table[data-hide~="col6"] > tbody > tr > :nth-child(6) {
+  display: none;
+}
+.table-head table[data-hide~="col7"] > thead > tr > :nth-child(7),
+.table-head table[data-hide~="col7"] > tbody > tr > :nth-child(7) {
+  display: none;
+}
+.table-head table[data-hide~="col8"] > thead > tr > :nth-child(8),
+.table-head table[data-hide~="col8"] > tbody > tr > :nth-child(8) {
+  display: none;
+}
+.table-head table[data-hide~="col9"] > thead > tr > :nth-child(9),
+.table-head table[data-hide~="col9"] > tbody > tr > :nth-child(9) {
+  display: none;
+}
+.table-head table[data-hide~="col10"] > thead > tr > :nth-child(10),
+.table-head table[data-hide~="col10"] > tbody > tr > :nth-child(10) {
+  display: none;
+}
+.table-head table[data-hide~="col11"] > thead > tr > :nth-child(11),
+.table-head table[data-hide~="col11"] > tbody > tr > :nth-child(11) {
+  display: none;
+}
+.table-head table[data-hide~="col12"] > thead > tr > :nth-child(12),
+.table-head table[data-hide~="col12"] > tbody > tr > :nth-child(12) {
+  display: none;
 }
