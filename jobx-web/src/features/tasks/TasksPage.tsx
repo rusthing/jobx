@@ -14,6 +14,7 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
+import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
 import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
@@ -74,6 +75,12 @@ export function TasksPage() {
   const [page, setPage] = useState(1);
   const [auto, setAuto] = useState(true);
   const [selected, setSelected] = useState<Task | null>(null);
+  const [sort, setSort] = useState<TableSort | null>(null);
+
+  const changeSort = (field: string) => {
+    setSort((current) => nextSort(current, field));
+    setPage(1);
+  };
 
   const changeRange = (next: TimeRange) => {
     setRange(next);
@@ -131,9 +138,9 @@ export function TasksPage() {
       assignBeforeMs: rangeEnd ? String(rangeEnd) : undefined,
       page,
       size: PAGE_SIZE,
-      orderBy: "assign_ms:desc",
+      orderBy: orderByParam(sort, "assign_ms:desc"),
     }),
-    [keyword, status, taskType, executor, rangeStart, rangeEnd, page],
+    [keyword, status, taskType, executor, rangeStart, rangeEnd, page, sort],
   );
 
   const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, {
@@ -374,10 +381,10 @@ export function TasksPage() {
               <thead>
                 <tr className="text-[11px] text-ink-soft">
                   <th className="col-sticky px-3 py-2 font-semibold">任务计划</th>
-                  <th className="px-4 py-2 font-semibold">状态</th>
-                  <th className="px-3 py-2 font-semibold">执行器</th>
-                  <th className="px-3 py-2 font-semibold">分派时间</th>
-                  <th className="px-3 py-2 font-semibold">执行开始</th>
+                  <SortTh className="px-4" label="状态" field="status" sort={sort} onSort={changeSort} />
+                  <SortTh label="执行器" field="executor_code" sort={sort} onSort={changeSort} />
+                  <SortTh label="分派时间" field="assign_ms" sort={sort} onSort={changeSort} />
+                  <SortTh label="执行开始" field="exec_start_ms" sort={sort} onSort={changeSort} />
                   <th className="w-[92px] px-3 py-2 font-semibold">耗时</th>
                   <th className="col-sticky-right w-[96px] px-4 py-2" />
                 </tr>

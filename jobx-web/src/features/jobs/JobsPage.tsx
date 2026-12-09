@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowDownUp,
   CircleSlash,
   Folder,
   FolderCog,
@@ -25,6 +24,7 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
+import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
 import {
@@ -75,7 +75,7 @@ export function JobsPage() {
   const [range, setRange] = useState<TimeRange>("all");
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [page, setPage] = useState(1);
-  const [sortNext, setSortNext] = useState(false);
+  const [sort, setSort] = useState<TableSort | null>(null);
 
   const changeRange = (next: TimeRange) => {
     setRange(next);
@@ -98,9 +98,9 @@ export function JobsPage() {
       createdAfterMs: rangeStart ? String(rangeStart) : undefined,
       page,
       size: PAGE_SIZE,
-      orderBy: sortNext ? "next_assign_ms:asc" : "update_ms:desc",
+      orderBy: orderByParam(sort, "update_ms:desc"),
     }),
-    [keyword, type, enabled, executor, group, rangeStart, page, sortNext],
+    [keyword, type, enabled, executor, group, rangeStart, page, sort],
   );
 
   const { data, isLoading, error, refetch } = useJobsPage(query);
@@ -181,6 +181,28 @@ export function JobsPage() {
 
   const total = Number(data?.total ?? 0);
   const pageNum = Number(data?.pageNum ?? page);
+
+  /*
+   * 「状态」列是第二个右固定列，right 偏移必须等于操作列的真实宽度。
+   * 操作列按钮会随权限/状态增减，写死 132 在列被撑宽时会让开关列压到操作列下面，
+   * 所以用 ResizeObserver 量列头宽度，表头与单元格共用同一个值。
+   */
+  const [actionWidth, setActionWidth] = useState(132);
+  const actionHeadRef = useRef<HTMLTableCellElement | null>(null);
+  useEffect(() => {
+    const head = actionHeadRef.current;
+    if (!head) return;
+    const sync = () => setActionWidth(Math.round(head.getBoundingClientRect().width));
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, [data?.list.length]);
+
+  const changeSort = (field: string) => {
+    setSort((current) => nextSort(current, field));
+    setPage(1);
+  };
 
   const resetPage = () => setPage(1);
 
@@ -388,23 +410,6 @@ export function JobsPage() {
             管理分组
           </Link>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSortNext((current) => !current);
-              resetPage();
-            }}
-            className={cn(
-              "ml-auto flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[12px] transition-colors",
-              sortNext
-                ? "border-accent/30 bg-accent-soft text-accent-strong"
-                : "border-line bg-surface text-muted hover:text-ink",
-            )}
-            title="按下次分派时间排序"
-          >
-            <ArrowDownUp className="size-3" />
-            {sortNext ? "按分派时间" : "按更新时间"}
-          </button>
         </div>
 
         {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
@@ -477,18 +482,27 @@ export function JobsPage() {
             <table className="w-full min-w-[1200px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr className="text-[11px] text-ink-soft">
-                  <th className="col-sticky px-4 py-2 font-semibold">计划</th>
-                  <th className="px-3 py-2 font-semibold">分组</th>
-                  <th className="px-3 py-2 font-semibold">执行器</th>
+                  <SortTh className="col-sticky px-4" label="计划" field="name" sort={sort} onSort={changeSort} />
+                  <SortTh label="分组" field="group_id" sort={sort} onSort={changeSort} />
+                  <SortTh label="执行器" field="executor_code" sort={sort} onSort={changeSort} />
                   <th className="w-[168px] px-3 py-2 font-semibold">调度</th>
-                  <th className="w-[120px] px-3 py-2 font-semibold">下次分派</th>
+                  <SortTh
+                    className="w-[120px]"
+                    label="下次分派"
+                    field="next_assign_ms"
+                    sort={sort}
+                    onSort={changeSort}
+                  />
                   <th
                     className="col-sticky-right-offset w-[92px] px-3 py-2 font-semibold"
-                    style={{ right: 132 }}
+                    style={{ right: actionWidth }}
                   >
                     状态
                   </th>
-                  <th className="col-sticky-right w-[132px] px-4 py-2 font-semibold">
+                  <th
+                    ref={actionHeadRef}
+                    className="col-sticky-right w-[132px] px-4 py-2 font-semibold"
+                  >
                     操作
                   </th>
                 </tr>
@@ -574,7 +588,7 @@ export function JobsPage() {
 
                       <td
                         className="col-sticky-right-offset w-[92px] px-3 py-2.5"
-                        style={{ right: 132 }}
+                        style={{ right: actionWidth }}
                       >
                         <Switch
                           size="sm"

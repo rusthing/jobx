@@ -13,6 +13,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
+import { SortTh, nextSort, type TableSort } from "@/components/ui/table-sort";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { setDataMode, type Group } from "@/lib/api";
@@ -40,6 +41,7 @@ export function GroupsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [keywordInput, setKeywordInput] = useState("");
+  const [sort, setSort] = useState<TableSort | null>(null);
   const [editor, setEditor] = useState<Editor>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const confirm = useConfirm();
@@ -68,14 +70,21 @@ export function GroupsPage() {
   /* 分组数量少，搜索直接在已拉全量的客户端做，不值得为此走后端分页 */
   const groups = useMemo(() => {
     const needle = keywordInput.trim().toLowerCase();
-    const list = [...(data ?? [])].sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
-    if (!needle) return list;
-    return list.filter(
+    const sorted = [...(data ?? [])];
+    // 分组是客户端全量列表，排序也在客户端做；默认按名称，与原先口径一致
+    const field = sort?.field ?? "name";
+    const sign = sort?.dir === "desc" ? -1 : 1;
+    sorted.sort((a, b) => {
+      if (field === "update_ms") return (Number(a.updateMs) - Number(b.updateMs)) * sign;
+      return a.name.localeCompare(b.name, "zh-Hans-CN") * sign;
+    });
+    if (!needle) return sorted;
+    return sorted.filter(
       (group) =>
         group.name.toLowerCase().includes(needle) ||
         (group.remark ?? "").toLowerCase().includes(needle),
     );
-  }, [data, keywordInput]);
+  }, [data, keywordInput, sort]);
 
   /*
    * 计划数不冗余到分组上，浏览器侧按全量计划聚合：分组改名数字照旧准确，
@@ -236,10 +245,21 @@ export function GroupsPage() {
             <table className="w-full min-w-[900px] border-separate border-spacing-0 text-left">
               <thead>
                 <tr className="text-[11px] text-ink-soft">
-                  <th className="col-sticky px-4 py-2 font-semibold">分组</th>
+                  <SortTh
+                    className="col-sticky px-4"
+                    label="分组"
+                    field="name"
+                    sort={sort}
+                    onSort={(field) => setSort((current) => nextSort(current, field))}
+                  />
                   <th className="px-3 py-2 font-semibold">备注</th>
                   <th className="px-3 py-2 font-semibold">计划数</th>
-                  <th className="px-3 py-2 font-semibold">更新时间</th>
+                  <SortTh
+                    label="更新时间"
+                    field="update_ms"
+                    sort={sort}
+                    onSort={(field) => setSort((current) => nextSort(current, field))}
+                  />
                   <th className="col-sticky-right w-[132px] px-4 py-2 font-semibold">
                     操作
                   </th>
