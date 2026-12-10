@@ -28,7 +28,7 @@ export function orderByParam(current: TableSort | null, fallback: string): strin
 }
 
 /**
- * 可排序表头：label 靠左、箭头贴右，未激活时箭头只在行 hover 时淡出显示。
+ * 可排序表头：label 靠左、箭头贴右，未激活时常显淡箭头（hover 加深）。
  * `className` 用来接固定列（`col-sticky` / `col-sticky-right`）与宽度。
  */
 export function SortTh({
@@ -59,7 +59,7 @@ export function SortTh({
         onClick={() => onSort(field)}
         aria-label={ariaLabel ?? `按${typeof label === "string" ? label : field}排序`}
         className={cn(
-          "flex w-full items-center justify-between gap-2 text-left transition-colors hover:text-ink",
+          "group/sort flex w-full items-center justify-between gap-2 text-left transition-colors hover:text-ink",
           active ? "text-ink" : "text-ink-soft",
         )}
       >
@@ -67,7 +67,8 @@ export function SortTh({
         <span
           className={cn(
             "shrink-0 transition-opacity",
-            active ? "opacity-100" : "opacity-0 group-hover:opacity-60",
+            // 未激活常显淡箭头：只在 hover 出现时，用户会以为这一列不能排序。
+            active ? "opacity-100" : "opacity-40 group-hover/sort:opacity-100",
           )}
         >
           {dir === "desc" ? <ChevronDown className="size-3" /> : <ChevronUp className="size-3" />}

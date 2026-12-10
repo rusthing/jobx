@@ -242,6 +242,8 @@
   thead .col-seq {
     z-index: 40;
     background: var(--color-sunken);
+    /* 规范：列名统一靠左；序号只是单元格里的数字右对齐。 */
+    text-align: left;
   }
 
   tr:hover > .col-seq {

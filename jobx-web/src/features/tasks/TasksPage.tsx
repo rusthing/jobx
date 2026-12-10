@@ -16,6 +16,7 @@ import {
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
 import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useColumnResize } from "@/lib/table-resize";
 import { useTablePrefs } from "@/lib/table-prefs";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
@@ -76,6 +77,8 @@ export function TasksPage() {
   const [customEnd, setCustomEnd] = useState("");
   const [page, setPage] = useState(1);
   const { prefs, hidden, setHidden } = useTablePrefs("tasks");
+  // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
+  const tableRef = useColumnResize("tasks");
   const [fullscreen, setFullscreen] = useState(false);
 
   // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
@@ -431,6 +434,7 @@ export function TasksPage() {
             aria-label="执行记录表格，可横向滚动"
           >
             <table
+              ref={tableRef}
                 className="w-full min-w-[940px] border-separate border-spacing-0 text-left"
                 data-density={prefs.density}
                 data-hide={hidden.join(" ")}

@@ -26,6 +26,7 @@ import {
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
 import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useColumnResize } from "@/lib/table-resize";
 import { useTablePrefs } from "@/lib/table-prefs";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
@@ -79,6 +80,8 @@ export function JobsPage() {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<TableSort | null>(null);
   const { prefs, hidden, setHidden } = useTablePrefs("jobs");
+  // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
+  const tableRef = useColumnResize("jobs");
   const [fullscreen, setFullscreen] = useState(false);
 
   // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
@@ -531,6 +534,7 @@ export function JobsPage() {
             aria-label="任务计划表格，可横向滚动"
           >
             <table
+              ref={tableRef}
                 className="w-full min-w-[1200px] border-separate border-spacing-0 text-left"
                 data-density={prefs.density}
                 data-hide={hidden.join(" ")}

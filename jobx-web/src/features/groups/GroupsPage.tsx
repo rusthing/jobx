@@ -15,6 +15,7 @@ import {
 import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
 import { SortTh, nextSort, type TableSort } from "@/components/ui/table-sort";
 import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
+import { useColumnResize } from "@/lib/table-resize";
 import { useTablePrefs } from "@/lib/table-prefs";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
@@ -52,6 +53,8 @@ export function GroupsPage() {
 
   const { data, isLoading, isFetching, error, refetch } = useAllGroups();
   const { prefs, hidden, setHidden } = useTablePrefs("groups");
+  // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
+  const tableRef = useColumnResize("groups");
   const [fullscreen, setFullscreen] = useState(false);
 
   // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
@@ -281,6 +284,7 @@ export function GroupsPage() {
             aria-label="计划分组表格，可横向滚动"
           >
             <table
+              ref={tableRef}
                 className="w-full min-w-[900px] border-separate border-spacing-0 text-left"
                 data-density={prefs.density}
                 data-hide={hidden.join(" ")}
