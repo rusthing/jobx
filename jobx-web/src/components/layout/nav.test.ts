@@ -10,6 +10,7 @@ import {
   iconOf,
   pruneNav,
   sectionNodes,
+  configureNavComponents,
 } from "@/components/layout/nav";
 
 // nav.ts 只需要「组件是否已登记」这一个判断；把整张页面表隔离掉，保持纯逻辑单测。
@@ -17,6 +18,8 @@ vi.mock("@/pages/registry", () => ({
   isRegisteredComponent: (name?: string) =>
     Boolean(name && ["dashboard", "users", "roles", "menus"].includes(name)),
 }));
+
+configureNavComponents((name) => Boolean(name && ["dashboard", "users", "roles", "menus"].includes(name)));
 
 function menu(
   overrides: Partial<AdmMenuVo> & Pick<AdmMenuVo, "id" | "treeCode" | "name" | "path">,

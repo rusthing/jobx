@@ -26,9 +26,14 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
  * 总览 / 执行器走白名单接口 `GET /jobx/overview/summary`，不设门。
  */
 export const PAGE_PERMS: Record<string, string> = {
-  jobs: "GET:/jobx/job",
-  groups: "GET:/jobx/group",
-  tasks: "GET:/jobx/task",
+  jobs: "GET:/jobx/job/page",
+  groups: "GET:/jobx/group/page",
+  tasks: "GET:/jobx/task/page",
+};
+
+export const PAGE_PERM_EXCEPTIONS: Record<string, string> = {
+  overview: "调度总览使用 GET:/jobx/overview/summary 聚合统计，无单一资源列表 URN",
+  executors: "执行器不是独立资源，页面使用 GET:/jobx/overview/summary 的 executors 聚合；无单独 executor 查询 URN，复核：后端提供独立执行器查询或明确复用 overview 权限后",
 };
 
 /** 组件是否已注册；空 component（目录节点）不算。 */

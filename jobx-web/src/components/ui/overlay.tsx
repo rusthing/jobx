@@ -2,12 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { appConfig } from "@/app.config";
 import { Button } from "@/components/ui/primitives";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 
 /**
  * Portal 宿主：vite-plugin-scope-utilities 把 Tailwind 工具类收进了
- * @scope (.jobx-federated)，直接挂 document.body 的弹层会掉出作用域、样式全丢。
+ * @scope (.adm-federated)，直接挂 document.body 的弹层会掉出作用域、样式全丢。
  * 这里挂一个同作用域的隐形容器，并复制主题令牌，独立站与联邦都适用。
  */
 let portalRoot: HTMLDivElement | null = null;
@@ -28,9 +29,9 @@ export function overlayPortalTarget(): HTMLElement {
   if (portalHost) return portalHost;
   if (!portalRoot) {
     portalRoot = document.createElement("div");
-    portalRoot.className = "jobx-federated jobx-overlay-portal";
+    portalRoot.className = `${appConfig.scopeClass} adm-overlay-portal`;
   }
-  const pageRoot = document.querySelector(".jobx-federated:not(.jobx-overlay-portal)");
+  const pageRoot = document.querySelector(`.${appConfig.scopeClass}:not(.adm-overlay-portal)`);
   const theme = pageRoot?.getAttribute("data-theme");
   if (theme) portalRoot.setAttribute("data-theme", theme);
   else portalRoot.removeAttribute("data-theme");
@@ -68,7 +69,7 @@ let toastSeq = 0;
 /**
  * 全局提示：右下角堆叠，最多同时 4 条，错误停得久一些。
  *
- * 通过 Portal 挂到 `.jobx-federated` 作用域下，而不是留在 Provider 的位置：
+ * 通过 Portal 挂到 `.adm-federated` 作用域下，而不是留在 Provider 的位置：
  * 提示必须盖在弹窗 / 抽屉之上（z-[80]），且联邦窗口里也能拿到同一套令牌。
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -164,7 +165,7 @@ export function useToast(): ToastContextValue {
  * 否则用户拖着弹窗、背景画面跟着动，还会白扫一遍数据。计数而不是布尔：
  * 确认框叠在抽屉上时，关掉上面那层不能把状态提前置回 false。
  */
-export const OVERLAY_OPEN_EVENT = "jobx:overlay-open-change";
+export const OVERLAY_OPEN_EVENT = "adm:overlay-open-change";
 let openOverlayCount = 0;
 
 function notifyOverlayCount(delta: number) {

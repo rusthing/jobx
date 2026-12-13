@@ -44,10 +44,18 @@ export const DEV_USER_ID = "0";
  */
 const CREDENTIALS: RequestCredentials = "include";
 
-/** 认证接口前缀；由各端 `.env.*` 的 `VITE_AUTH_BASE` 指定 */
-export const AUTH_BASE = String(import.meta.env.VITE_AUTH_BASE ?? "")
+/**
+ * adm 网关服务前缀。
+ *
+ * 兼容历史上直接写到 `/adm` 的配置（如 `/adm-rs-svr/adm`）：这里统一去掉末尾
+ * `/adm`，下面的登录 / me / 登出再补 `/adm/auth/*`，避免双写。
+ */
+const rawAuthBase = String(import.meta.env.VITE_AUTH_BASE ?? "")
   .trim()
   .replace(/\/+$/, "");
+export const AUTH_BASE = /(^|\/)adm$/.test(rawAuthBase)
+  ? rawAuthBase.slice(0, -4).replace(/\/+$/, "")
+  : rawAuthBase;
 
 /**
  * 设备标识（v1.3.0）
@@ -87,6 +95,8 @@ export interface AuthSession {
   userId: string;
   name: string;
   nickName?: string;
+  /** 账号头像相对路径（`/oss-rs-svr/oss/file/preview/{refid}.{ext}`）；空表示没设 */
+  accountAvatar?: string;
   loginPswdDefault: boolean;
   /** 当前账号是否已设置审核口令 */
   auditPswdSet: boolean;
@@ -101,6 +111,7 @@ const DEV_SESSION: AuthSession = {
   userId: DEV_USER_ID,
   name: "system",
   nickName: "系统账号",
+  accountAvatar: undefined,
   loginPswdDefault: false,
   // 开发免登录没有真实账号，固定视为已设置，避免顶部一直挂着未设置提示。
   auditPswdSet: true,
@@ -291,6 +302,7 @@ interface LoginExtra {
   userId: number | string;
   name: string;
   nickName: string;
+  accountAvatar?: string;
   loginPswdDefault: boolean;
   auditPswdSet: boolean;
   loginLogId: string;
@@ -367,6 +379,7 @@ export async function loginWithPassword(account: string, password: string): Prom
     userId: String(payload.extra.userId),
     name: payload.extra.name,
     nickName: payload.extra.nickName,
+    accountAvatar: payload.extra.accountAvatar,
     loginPswdDefault: payload.extra.loginPswdDefault,
     auditPswdSet: payload.extra.auditPswdSet,
     loginLogId: payload.extra.loginLogId,

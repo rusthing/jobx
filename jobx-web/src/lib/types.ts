@@ -79,28 +79,8 @@ export interface AdmRoleVo extends AuditFields {
 }
 
 /** 菜单的 `component` 与前端 `pages/registry.ts` 的键一一对应 */
-export interface AdmMenuVo extends AuditFields {
-  id: string;
-  appId: string;
-  treeCode: string;
-  code: string;
-  name: string;
-  path: string;
-  component?: string;
-  linkType: number;
-  icon?: string;
-  keepAlive: boolean;
-  visible: boolean;
-  remark?: string;
-  enabled: boolean;
-  /** 引用来源菜单 ID：非空表示这一行是聚合应用摘来的引用行 */
-  refMenuId?: string;
-  /** 引用来源应用 ID / 编码 / 入口前缀 / 菜单编码；非引用行为空 */
-  refAppId?: string;
-  refAppCode?: string;
-  refAppHomeUrl?: string;
-  refMenuCode?: string;
-}
+import type { AdmMenuContract } from "@/lib/adm-contract";
+export type AdmMenuVo = AdmMenuContract & Partial<AuditFields>;
 
 export interface AdmPermUrnItem {
   id: string;
@@ -145,6 +125,7 @@ export interface AuthSession {
   userId: string;
   name: string;
   nickName?: string;
+  accountAvatar?: string;
   loginPswdDefault: boolean;
   /** 当前账号是否已设置审核口令 */
   auditPswdSet: boolean;

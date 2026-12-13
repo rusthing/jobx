@@ -1,37 +1,42 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
-import { buildNavSections, findNavTrail, groupNodeIds, sectionNodes } from "@/components/layout/nav";
+import {
+  buildNavSections,
+  findNavTrail,
+  groupNodeIds,
+  scopeMenusToApp,
+  sectionNodes,
+} from "@/components/layout/nav";
 import { CommandPalette } from "@/components/layout/CommandPalette";
-import type { PaletteAction } from "@/components/layout/CommandPalette";
 import type { NavNode, NavSection } from "@/components/layout/nav";
-import { setDataMode } from "@/lib/api";
-import { useDataMode } from "@/components/layout/data-mode";
+import { useShellApps } from "./use-shell-apps";
+import { appConfig } from "@/app.config";
 import { shellKind } from "@/lib/shell";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
-  CalendarClock,
+  AppWindow,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
   ChevronsUpDown,
-  Database,
   ExternalLink,
   LoaderCircle,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Search,
+  ShieldCheck,
+  UserCircle,
   X,
 } from "lucide-react";
 import { Badge, Button } from "@/components/ui/primitives";
 
 /** 桌面侧栏折叠状态；只影响 ≥ lg，移动端始终是抽屉 */
-const COLLAPSE_KEY = "jobx.shell.collapsed";
+const COLLAPSE_KEY = appConfig.shellPrefsKey;
 const COLLAPSED_WIDTH = 64;
 
 function readCollapsed(): boolean {
@@ -106,6 +111,10 @@ function AccountMenu({
           role="menu"
           className="absolute right-0 top-[calc(100%+6px)] z-40 w-[190px] overflow-hidden rounded-[12px] border border-line bg-surface py-1 shadow-panel"
         >
+          <Link to="/profile" role="menuitem" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
+            <UserCircle size={14} className="text-muted" /> 个人中心 / 修改口令
+          </Link>
+          <div className="my-1 border-t border-line" />
           <button
             type="button"
             role="menuitem"
@@ -139,7 +148,7 @@ function AppSectionHeader({ label, collapsed }: { label: string; collapsed: bool
       )}
       title={label}
     >
-      <CalendarClock size={12} className="shrink-0 text-accent/70" />
+      <AppWindow size={12} className="shrink-0 text-accent/70" />
       <span className={cn("truncate text-[10.5px] font-semibold tracking-wide text-ink-soft", collapsed && "lg:hidden")}>
         {label}
       </span>
@@ -375,9 +384,7 @@ function crossShellTarget(): string | undefined {
 }
 
 export function AppShell() {
-  const { session, authz, authzError, authzBuiltin, authzLoading, logout, refreshAuthz } = useAuth();
-  const dataMode = useDataMode();
-  const mockMode = dataMode === "mock";
+  const { session, authz, authzError, authzLoading, logout, refreshAuthz } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -398,8 +405,23 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // JobX 只有一个应用，菜单扁平下发；不查 /adm/app/list，直接按菜单里的 appId 分组。
-  const sections = useMemo(() => buildNavSections(authz?.menus ?? [], []), [authz?.menus]);
+  // 应用目录：既给分组标题用，也用来按 APP_CODE 定位本端 appId。
+  // /auth/me 下发的是当前账号有权看到的全部菜单（平台管理员能拿到十几个应用），
+  // 本壳只显示自己应用那棵，否则 overview 等重名组件会把别的应用入口带进侧栏。
+  const appsQuery = useShellApps(Boolean(authz?.menus?.length));
+  const selfApp = appsQuery.data?.find((app) => app.code === appConfig.code);
+  // 内置 ephemeral 菜单的 appId 就是本端 code；目录尚未返回/失败时用它兜底，
+  // 但不能按 code 过滤真实数据库的雪花 appId。
+  const scopedMenus = useMemo(() => {
+    const menus = authz?.menus ?? [];
+    if (selfApp) return scopeMenusToApp(menus, selfApp.id);
+    if (authz?.ephemeral && menus.every((menu) => menu.appId === appConfig.code)) return menus;
+    return menus;
+  }, [authz?.menus, authz?.ephemeral, selfApp]);
+  const sections = useMemo(
+    () => buildNavSections(scopedMenus, appsQuery.data ?? []),
+    [scopedMenus, appsQuery.data],
+  );
   // 分段已经是剪枝后的结果，展平只用于路径匹配；有节点就一定有可展示入口。
   const navTree = useMemo(() => sectionNodes(sections), [sections]);
   const matched = useMemo(() => findNavTrail(navTree, location.pathname), [navTree, location.pathname]);
@@ -408,6 +430,8 @@ export function AppShell() {
   const groupIds = useMemo(() => groupNodeIds(navTree), [navTree]);
   const expandedInitRef = useRef(false);
   const roleNames = authz?.roles.map((role) => role.name) ?? [];
+  const HeaderAccessory = appConfig.headerAccessory;
+  const fullBleed = appConfig.fullBleed?.(location.pathname) ?? false;
 
   useEffect(() => {
     try {
@@ -440,35 +464,6 @@ export function AppShell() {
       return changed ? next : current;
     });
   }, [matched]);
-
-  const closePalette = useCallback(() => setPaletteOpen(false), []);
-  const paletteActions = useMemo<PaletteAction[]>(
-    () => [
-      {
-        id: "job:new",
-        label: "新建任务计划",
-        hint: "动作",
-        icon: Plus,
-        keywords: "new job 计划 新建",
-        run: () => {
-          navigate("/jobs?new=1");
-          closePalette();
-        },
-      },
-      {
-        id: "job:data-mode",
-        label: mockMode ? "切换到实时接口" : "切换到演示数据",
-        hint: "数据源",
-        icon: Database,
-        keywords: "mock live 数据源 切换 演示",
-        run: () => {
-          setDataMode(mockMode ? "live" : "mock");
-          closePalette();
-        },
-      },
-    ],
-    [navigate, mockMode, closePalette],
-  );
 
   const allGroupsExpanded = groupIds.length > 0 && groupIds.every((id) => expanded.has(id));
   const allGroupsCollapsed = groupIds.length > 0 && groupIds.every((id) => !expanded.has(id));
@@ -526,11 +521,11 @@ export function AppShell() {
           )}
         >
           <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-on-accent", collapsed && "lg:hidden")}>
-            <CalendarClock size={16} />
+            <ShieldCheck size={16} />
           </div>
           <div className={cn("min-w-0 flex-1", collapsed && "lg:hidden")}>
-            <div className="text-[13.5px] font-semibold leading-tight text-ink">JobX 调度</div>
-            <div className="text-[10.5px] leading-tight text-muted">计划 · 执行 · 执行器</div>
+            <div className="text-[13.5px] font-semibold leading-tight text-ink">{appConfig.brandName}</div>
+            <div className="text-[10.5px] leading-tight text-muted">{appConfig.brandSubtitle}</div>
           </div>
           <button
             type="button"
@@ -614,10 +609,17 @@ export function AppShell() {
                 {import.meta.env.DEV ? "开发环境" : "生产环境"}
               </span>
             </span>
-            <span className={cn("font-mono", collapsed && "lg:hidden")}>jobx-web</span>
+            <span className={cn("font-mono", collapsed && "lg:hidden")}>{appConfig.commandBrand}</span>
           </div>
-          {/* 移动端抽屉里也能退出；联邦窗口由宿主统一提供，隐藏 */}
+          {/* 移动端抽屉里也能进入个人中心 / 退出；联邦窗口由宿主统一提供，隐藏 */}
           <div className="mt-2.5 flex gap-1.5 lg:hidden" data-federated-hide-user>
+            <Link
+              to="/profile"
+              onClick={() => setMobileOpen(false)}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-[11.5px] text-ink-soft transition-colors hover:bg-sunken hover:text-ink"
+            >
+              <UserCircle size={13} /> 个人中心
+            </Link>
             <button
               type="button"
               onClick={() => {
@@ -670,8 +672,14 @@ export function AppShell() {
                 ))}
                 <span className="truncate font-medium text-ink">{matched.node.label}</span>
               </nav>
+            ) : location.pathname === "/profile" ? (
+              <nav aria-label="面包屑" className="flex items-center gap-1.5 text-[12px] text-muted">
+                <span>账号</span>
+                <ChevronRight size={12} />
+                <span className="font-medium text-ink">个人中心</span>
+              </nav>
             ) : (
-              <div className="text-[12px] text-muted">调度控制台</div>
+              <div className="text-[12px] text-muted">{appConfig.brandName}</div>
             )}
           </div>
 
@@ -701,19 +709,7 @@ export function AppShell() {
               <LoaderCircle size={13} className="animate-spin" /> 权限加载
             </span>
           )}
-          {/* 演示数据：点一下切回实时；实时态不显示，免得占位 */}
-          {mockMode && (
-            <button
-              type="button"
-              onClick={() => setDataMode("live")}
-              title="当前展示的是内存演示数据，点击切回实时接口"
-              className="cursor-pointer"
-            >
-              <Badge tone="warn" dot>
-                演示数据
-              </Badge>
-            </button>
-          )}
+          {HeaderAccessory && <HeaderAccessory />}
           {roleNames.length > 0 && (
             <div className="hidden md:block">
               <Badge tone="neutral">{roleNames.length} 个角色</Badge>
@@ -737,49 +733,60 @@ export function AppShell() {
         <div className="flex min-h-0 flex-1 flex-col">
           {session?.loginPswdDefault && (
             <div className="shrink-0 border-b border-warn/30 bg-warn-soft px-4 py-2 text-[12px] text-warn">
-              当前账号仍在使用初始口令，请尽快修改（口令在 adm 侧「个人中心」修改）。
+              当前账号仍在使用初始口令，请尽快到
+              <Link to="/profile" className="mx-1 underline underline-offset-2">
+                个人中心
+              </Link>
+              修改。
             </div>
           )}
 
-          {authzBuiltin && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warn/30 bg-warn-soft px-4 py-2 text-[12px] text-warn">
-              <AlertTriangle size={14} />
-              权限服务（adm）不可达：{authzBuiltin}。演示数据模式下已回退到内置菜单；联调登录与动态菜单请启动
-              adm-svr。
-              <Button size="sm" variant="ghost" onClick={() => void refreshAuthz()}>
-                重试
-              </Button>
-            </div>
-          )}
-          {authzError && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-danger/25 bg-danger-soft px-4 py-2 text-[12px] text-danger">
-              <AlertTriangle size={14} />
-              权限信息加载失败：{authzError}。
-              {authz ? "暂时显示上次保存的菜单和权限，刷新成功后会自动更新。" : "菜单与页面暂不可用，可重试或重新登录。"}
-              <Button size="sm" variant="ghost" onClick={() => void refreshAuthz()}>
-                重试
-              </Button>
-            </div>
-          )}
+          {(() => {
+            const notice = authz ? appConfig.authzNotice?.(authz) : null;
+            if (notice) {
+              return (
+                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-warn/30 bg-warn-soft px-4 py-2 text-[12px] text-warn">
+                  <AlertTriangle size={14} />
+                  {notice}
+                  <Button size="sm" variant="ghost" onClick={() => void refreshAuthz()}>
+                    重试
+                  </Button>
+                </div>
+              );
+            }
+            if (!authzError) return null;
+            return (
+              <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-danger/25 bg-danger-soft px-4 py-2 text-[12px] text-danger">
+                <AlertTriangle size={14} />
+                权限信息加载失败：{authzError}。
+                {authz ? "暂时显示上次保存的菜单和权限，刷新成功后会自动更新。" : "菜单与页面暂不可用，可重试或重新登录。"}
+                <Button size="sm" variant="ghost" onClick={() => void refreshAuthz()}>
+                  重试
+                </Button>
+              </div>
+            );
+          })()}
 
-          <main className="mx-auto flex min-h-0 w-full max-w-[1680px] flex-1 flex-col overflow-y-auto px-4 pt-5 pb-2 sm:px-6">
+          <main
+            className={cn(
+              "w-full flex-1 px-4 pt-5 sm:px-6",
+              fullBleed
+                ? "flex min-h-0 flex-col overflow-hidden pb-0"
+                : "mx-auto flex min-h-0 max-w-[1680px] flex-col overflow-y-auto pb-2",
+            )}
+          >
             <Outlet />
           </main>
         </div>
 
         {/* 右列固定底栏：不进入 main 的滚动流，也不会被 flex 压缩 */}
         <footer className="mx-auto flex w-full max-w-[1680px] shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line px-4 pb-3 pt-2 text-[11px] text-muted sm:px-6">
-          <span>JobX 调度控制台</span>
-          <span>任务计划 · 执行记录 · 执行器</span>
+          <span>{appConfig.footerName}</span>
+          <span>{appConfig.footerDescription}</span>
         </footer>
       </div>
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        brand="jobx-web"
-        actions={paletteActions}
-      />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} brand={appConfig.commandBrand} />
     </div>
   );
 }

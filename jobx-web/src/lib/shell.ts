@@ -20,6 +20,8 @@
  * 模块级标记，联邦入口加载时写一次。
  */
 
+import { appConfig } from "@/app.config";
+
 export type ShellKind = "standalone" | "federation";
 
 let kind: ShellKind = "standalone";
@@ -39,7 +41,7 @@ export function shellKind(): ShellKind {
  * 不用 `window.location.pathname` 反推：联邦窗口的地址栏是宿主的，反推必错。
  * 未配置时按「引用行都算跨壳」处理——宁可整页跳一次，也不要 `navigate()` 到 404。
  */
-export const APP_CODE: string = (import.meta.env.VITE_APP_CODE ?? "").trim();
+export const APP_CODE: string = appConfig.code;
 
 /** 判断一行是否需要出壳：只看它是不是引用行、来源应用是不是自己。 */
 export interface RefMenuLike {

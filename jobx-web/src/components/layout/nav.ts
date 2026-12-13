@@ -35,10 +35,18 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
-import type { AdmMenuVo } from "@/lib/types";
+import type { AdmMenuContract } from "@/lib/adm-contract";
 import { crossShellUrlOf, isCrossShell } from "@/lib/shell";
-import { isRegisteredComponent } from "@/pages/registry";
 import { shortId } from "@/lib/utils";
+
+/** 各端自己的页面注册表通过此函数注入，不能由 kit 写死 adm registry。 */
+export type ComponentRegistrar = (component?: string) => boolean;
+
+let componentRegistrar: ComponentRegistrar | null = null;
+
+export function configureNavComponents(isRegistered: ComponentRegistrar): void {
+  componentRegistrar = isRegistered;
+}
 
 /**
  * 菜单 `component` 与前端页面组件的映射约定：
@@ -81,6 +89,32 @@ export interface NavAppInfo {
   id: string;
   name: string;
   sortOrder?: number;
+}
+
+/**
+ * 只保留「本壳该显示」的菜单行。
+ *
+ * `/adm/auth/me` 下发的是当前账号有权的**全部**菜单，不区分调用方是哪个壳：
+ * 平台管理员（如 super）一次能拿到十几个应用的菜单。这些菜单的 `component`
+ * 大量重名（`overview` / `tasks` / `alerts` 在多个应用里都有），仅靠本端
+ * registry 判断「是否已登记组件」剪不掉别的应用的入口，侧栏就冒出一堆
+ * 「应用 10」「应用 15」分组，点进去还是错的页面。
+ *
+ * 每个壳只应显示 `appId` 属于自己的那棵菜单树：普通独立应用是自己的本体菜单，
+ * 聚合应用则是挂在自己名下的引用行（其 appId 同样是聚合壳自己的 id，来源应用
+ * 记在 refAppId，由 buildNavTree/isCrossShell 决定跳转）。所以只按 `appId`
+ * 过滤即可，不需要为引用行开口子。本壳 appId 由调用方按 `APP_CODE` 从应用
+ * 目录查出后传入。
+ *
+ * `selfAppId` 留空（尚未查到 / 老调用方不传）时原样返回，保持历史行为，
+ * 不因为应用目录一次加载失败就把侧栏清空。
+ */
+export function scopeMenusToApp<T extends { appId: string }>(
+  menus: T[],
+  selfAppId?: string,
+): T[] {
+  if (!selfAppId) return menus;
+  return menus.filter((menu) => menu.appId === selfAppId);
 }
 
 /**
@@ -149,7 +183,7 @@ export function iconOf(name?: string): LucideIcon {
  * 跨壳引用行例外：它的组件本来就不在本壳 registry 里，能不能点取决于地址拼不拼得出来
  * （承载壳的 `home_url` 有没有配）。拼不出来就当目录节点处理，被 `pruneNav` 剪掉。
  */
-function navigableOf(menu: AdmMenuVo, jumpUrl: string | null): boolean {
+function navigableOf(menu: AdmMenuContract, jumpUrl: string | null): boolean {
   const path = (menu.path ?? "").trim();
   if (!path) return false;
   if (jumpUrl) return true;
@@ -157,7 +191,7 @@ function navigableOf(menu: AdmMenuVo, jumpUrl: string | null): boolean {
   // 只是巧合，走过去渲染的是本壳那条不相干的路由。当目录处理，交给 `pruneNav` 剪掉。
   if (isCrossShell(menu)) return false;
   // 外链 / iframe 可直接生成入口；内链必须已登记组件，且不能是空 component 的目录。
-  return menu.linkType !== 1 ? true : isRegisteredComponent(menu.component);
+  return menu.linkType !== 1 ? true : Boolean(componentRegistrar?.(menu.component));
 }
 
 /** treeCode 只在 `(appId, treeCode)` 下唯一，跨应用不能互相认父。 */
@@ -172,14 +206,14 @@ function codeKey(appId: string, treeCode: string): string {
  * 父目录被隐藏或未授权时，子节点逐级向上找最近的可见祖先并挂过去；
  * 一个可见祖先都没有就上提为根节点，保证菜单不会因为中间层缺失而整条消失。
  */
-export function buildNavTree(menus: AdmMenuVo[]): NavNode[] {
+export function buildNavTree(menus: AdmMenuContract[]): NavNode[] {
   const visible = menus
     .filter((menu) => menu.enabled !== false && menu.visible !== false)
     .slice()
     .sort((a, b) => a.treeCode.localeCompare(b.treeCode) || a.id.localeCompare(b.id));
 
   // 按 appId 隔离：两个应用都叫 001 / 001001 时绝不能串成同一棵树。
-  const byCode = new Map<string, AdmMenuVo>();
+  const byCode = new Map<string, AdmMenuContract>();
   for (const menu of visible) byCode.set(codeKey(menu.appId, menu.treeCode), menu);
 
   const nodes = new Map<string, NavNode>();
@@ -267,7 +301,7 @@ function prefixTrail(nodes: NavNode[], prefix: string): NavNode[] {
  * 每个子应用只登记自己应用的页面组件，另一个应用的菜单在侧栏里会被整段剪空，
  * 只剩下孤零零的一个应用名和一条线——那是纯噪声，不是「分组」。
  */
-export function buildNavSections(menus: AdmMenuVo[], apps: NavAppInfo[] = []): NavSection[] {
+export function buildNavSections(menus: AdmMenuContract[], apps: NavAppInfo[] = []): NavSection[] {
   const appIds: string[] = [];
   const seen = new Set<string>();
   for (const menu of menus) {

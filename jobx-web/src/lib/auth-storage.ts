@@ -1,4 +1,5 @@
-import type { AuthSession, Authz } from "@/lib/types";
+import type { AuthSession } from "@/lib/types";
+import type { Authz } from "@/lib/adm-contract";
 import {
   SESSION_EXPIRED_EVENT,
   clearSession,

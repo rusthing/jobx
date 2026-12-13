@@ -15,6 +15,7 @@ import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { AppRoutes } from "@/App";
+import "@/app-navigation";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { ConfirmProvider, ToastProvider } from "@/components/ui/overlay";
 import { markFederated } from "@/lib/shell";

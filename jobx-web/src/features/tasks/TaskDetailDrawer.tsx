@@ -12,7 +12,8 @@ import {
   formatRelative,
   toMs,
 } from "@/lib/time";
-import { cn, prettyJson } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { prettyJson } from "@/lib/jobx-utils";
 
 interface Step {
   label: string;

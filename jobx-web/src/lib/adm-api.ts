@@ -1,73 +1,83 @@
-/**
- * 访问 adm 的接口（`VITE_AUTH_BASE` 前缀）：登录态、个人中心。
- *
- * JobX 业务接口走 `lib/api/http.ts`（`VITE_API_BASE`），两者基址不同，所以单独一份。
- * 响应同样是 `Ro<T>` 包装；401 统一交给 auth-core 清会话。
- */
-
 import { AUTH_BASE, authHeaders, handleUnauthorized } from "@/lib/auth-core";
-import type { AdmMeVo, AdmUserVo, Ro } from "@/lib/types";
+import { ApiError, request, type RequestOptions } from "@/lib/http";
+import { sm3 } from "@/lib/sm3";
+import type {
+  AdmAppOption,
+  AdmLoginResult,
+  AdmMeContract,
+  AdmAccountUser,
+  ChangePasswordInput,
+  VerifyAuditPasswordResult,
+} from "@/lib/adm-contract";
 
-export class AdmApiError extends Error {
-  readonly status: number;
+/**
+ * adm 账户与应用目录适配层。
+ *
+ * `VITE_AUTH_BASE` 历史上有两种填法：
+ * - `/adm-rs-svr`（网关服务名，auth-core 再补 `/adm`）
+ * - `/adm-rs-svr/adm` 或 `/adm`（已经含 adm 内部前缀）
+ * 这里统一规范化为含 `/adm` 的 base，避免拼出 `/adm/adm/auth/me`。
+ */
+export const ADM_API_BASE = `${AUTH_BASE}/adm`;
 
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "AdmApiError";
-    this.status = status;
-  }
+function admRequest<T>(path: string, init: RequestOptions = {}) {
+  return request<T>(path, { ...init, baseUrl: ADM_API_BASE });
 }
 
-async function admRequest<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const { method = "GET", body } = init;
-  let response: Response;
-  try {
-    response = await fetch(`${AUTH_BASE}${path}`, {
-      method,
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-        ...authHeaders(),
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch (error) {
-    throw new AdmApiError(`无法连接权限服务（adm）：${error instanceof Error ? error.message : String(error)}`, 0);
-  }
-
-  if (response.status === 401) handleUnauthorized();
-
-  const text = await response.text();
-  let payload: Ro<T> | undefined;
-  try {
-    payload = text ? (JSON.parse(text) as Ro<T>) : undefined;
-  } catch {
-    payload = undefined;
-  }
-  if (!response.ok || !payload || payload.result !== 1) {
-    throw new AdmApiError(payload?.msg || payload?.detail || `HTTP ${response.status}`, response.status);
-  }
-  return payload.extra as T;
-}
-
-export interface ChangePasswordInput {
-  /** 旧口令的一次摘要，64 位小写十六进制 */
-  oldPswd: string;
-  /** 新口令的一次摘要，64 位小写十六进制 */
-  newPswd: string;
-}
-
-export const authApi = {
-  /** 当前用户资料 + 角色 + 权限 + 可见菜单（真实 RBAC 聚合） */
-  me: () => admRequest<AdmMeVo>("/adm/auth/me"),
-  /** 个人中心改密：不复用 PUT /adm/user */
+export const admAuthApi = {
+  me: <T = AdmMeContract>() => admRequest<T>("/auth/me"),
+  login: (input: { account: string; loginPswd: string; deviceId?: string; clientType?: string }) =>
+    admRequest<AdmLoginResult>("/auth/login", { method: "POST", body: input, userHeader: false }),
+  logout: () => admRequest<unknown>("/auth/logout", { method: "POST", userHeader: false }),
   changePassword: (body: ChangePasswordInput) =>
-    admRequest("/adm/auth/change-password", { method: "POST", body }),
+    admRequest<void>("/auth/change-password", { method: "POST", body }),
+  verifyAuditPassword: (auditPswd: string) =>
+    admRequest<VerifyAuditPasswordResult>("/auth/verify-audit-password", {
+      method: "POST",
+      body: { auditPswd },
+    }),
 };
 
-/** 个人中心只读 / 改自己；用户管理仍在 adm-web */
-export const userApi = {
-  get: (id: string) => admRequest<AdmUserVo>(`/adm/user/${encodeURIComponent(id)}`),
-  modify: (body: Partial<AdmUserVo>) => admRequest("/adm/user", { method: "PUT", body }),
+/** 侧栏/路由只取应用目录；管理页的完整 CRUD 仍由各仓自己的业务 API 提供。 */
+export async function listActiveAppOptions(): Promise<AdmAppOption[]> {
+  const rows = await admRequest<AdmAppOption[]>("/app/list?_orderBy=sort_order:asc");
+  return rows ?? [];
+}
+
+/** 当前账号资料；只能按当前 session 的 userId 读取。 */
+export const currentUserApi = {
+  get: (userId: string) => admRequest<AdmAccountUser>(`/user/${encodeURIComponent(userId)}`),
+  modifyProfile: (userId: string, body: Record<string, unknown>) =>
+    admRequest<void>("/user", { method: "PUT", body: { id: userId, ...body } }),
 };
+
+export async function verifyAuditPassword(plain: string): Promise<VerifyAuditPasswordResult | undefined> {
+  const text = plain.trim();
+  if (!text) throw new Error("请输入审核口令");
+  try {
+    return await admAuthApi.verifyAuditPassword(sm3(text));
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    switch (error.code) {
+      case "ADM00008":
+        throw new Error("口令尝试过于频繁，请稍后再试");
+      case "ADM00009":
+        throw new Error("当前账号不可用，无法完成审核");
+      default:
+        throw error;
+    }
+  }
+}
+
+/** 供头像上传等 FormData 通道复用 adm 认证与 401 处理。 */
+export async function admFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  for (const [name, value] of Object.entries(authHeaders())) headers.set(name, value);
+  const response = await fetch(`${ADM_API_BASE}${path}`, {
+    ...init,
+    credentials: "include",
+    headers,
+  });
+  if (response.status === 401) handleUnauthorized();
+  return response;
+}

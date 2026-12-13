@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { appConfig } from "@/app.config";
 import {
   crossShellUrlOf,
+  APP_CODE,
   isCrossShell,
   markFederated,
   openJump,
@@ -14,6 +16,12 @@ const ref = (overrides: Partial<RefMenuLike> = {}): RefMenuLike => ({
   refAppCode: "jobx",
   refAppHomeUrl: "/jobx-web/",
   ...overrides,
+});
+
+describe("APP_CODE", () => {
+  it("来自受保护的 app config，而不是各端不可靠的部署路径", () => {
+    expect(APP_CODE).toBe(appConfig.code);
+  });
 });
 
 describe("isCrossShell", () => {

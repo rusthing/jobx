@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/auth/AuthContext";
 import { ConfirmProvider, ToastProvider } from "@/components/ui/overlay";
 import { App } from "@/App";
+import "@/app-navigation";
 import "./styles.css";
 
 /*

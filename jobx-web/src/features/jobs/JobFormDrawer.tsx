@@ -15,7 +15,8 @@ import {
   toDateTimeLocal,
   type DurationUnit,
 } from "@/lib/time";
-import { cn, jsonError, prettyJson, shortId } from "@/lib/utils";
+import { cn, shortId } from "@/lib/utils";
+import { jsonError, prettyJson } from "@/lib/jobx-utils";
 
 // 与 jobx_job_dto.rs 的 @len 保持一致：超出会在服务端被 -1 拒绝，前端先拦
 const LIMITS = { name: 50, executorCode: 50, remark: 50, cron: 30, params: 800 } as const;

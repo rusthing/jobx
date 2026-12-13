@@ -732,8 +732,8 @@ export function Divider({ className }: { className?: string }) {
  * 工具栏右侧的「查询 / 重置」。
  *
  * 选择类筛选项改了就生效，无需点查询；查询主要服务于文本关键字（回车等价）。
- * 不再放「刷新」——它与查询打同一接口、同一份条件，纯重复，写操作后各页面自己
- * invalidate 即可。吸在右边缘，条件多时横向滚动也不会被滚出可视区。
+ * 筛选行不放「刷新」：表格级刷新统一由右上角表格工具条（CrudPage 的 TableTools）
+ * 提供，同一行不重复摆语义相近的按钮。吸在右边缘，条件多时横向滚动也不会被滚出可视区。
  */
 export function QueryActions({
   onQuery,

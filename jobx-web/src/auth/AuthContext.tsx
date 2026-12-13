@@ -2,9 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDataMode } from "@/lib/api";
-import { authApi } from "@/lib/adm-api";
-import { BUILTIN_MENUS, BUILTIN_PERM_URNS } from "@/components/layout/builtin-menus";
+import { admAuthApi } from "@/lib/adm-api";
 import {
   SESSION_EXPIRED_EVENT,
   clearAuthz,
@@ -14,16 +12,16 @@ import {
   saveAuthz,
   saveSession,
 } from "@/lib/auth-storage";
-import { loginWithPassword as loginApi, logoutRemote as logoutApi, startSessionWatch } from "@/lib/auth-core";
-import type { AdmMeVo, AuthSession, Authz } from "@/lib/types";
+import { loginWithPassword, logoutRemote, startSessionWatch } from "@/lib/auth-core";
+import type { AdmMeContract, Authz, Authz as SharedAuthz } from "@/lib/adm-contract";
+import type { AuthSession } from "@/lib/types";
 import { matchPermUrn } from "@/auth/perm";
+import { appConfig } from "@/app.config";
 
-interface AuthContextValue {
+interface AuthContextValue<TAuthz extends SharedAuthz = SharedAuthz> {
   session: AuthSession | null;
-  authz: Authz | null;
+  authz: TAuthz | null;
   authzError: string | null;
-  /** 非空 = 当前用的是内置兜底菜单，值是失败原因（仅演示数据模式会出现） */
-  authzBuiltin: string | null;
   authzLoading: boolean;
   login: (account: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -42,7 +40,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
  * 而不是把别人的菜单和权限缓存到本地。
  */
 async function loadAuthz(expectedUserId: string): Promise<Authz> {
-  const me: AdmMeVo = (await authApi.me()) as AdmMeVo;
+  const me: AdmMeContract | undefined = await admAuthApi.me();
   if (!me) throw new Error("没有取到账号权限信息，请重新登录");
   if (me.user?.id !== expectedUserId) {
     throw new Error("账号信息与当前登录状态不一致，请重新登录");
@@ -54,27 +52,8 @@ async function loadAuthz(expectedUserId: string): Promise<Authz> {
     menus: me.menus ?? [],
     permUrns: me.permUrns ?? [],
     scopes: me.scopes ?? [],
-    dashboard: me.dashboard as Authz["dashboard"],
+    dashboard: me.dashboard,
     loadedAt: String(Date.now()),
-  };
-}
-
-/**
- * 演示数据模式下的兜底：没有任何后端（连 adm 都没起）时，用内置菜单撑起页面，
- * 让「打开就能看」的演示不至于卡在「权限加载失败」。live 模式 / 生产不走这里。
- * `builtinReason` 记下失败原因，AppShell 据此提示而不是假装一切正常。
- */
-function builtinAuthz(userId: string, reason: string): Authz {
-  return {
-    userId,
-    roles: [],
-    perms: [],
-    menus: BUILTIN_MENUS,
-    // 只给内置菜单对应页面的权限 URN，让演示态能打开这几页；真实权限仍以 adm 下发为准
-    permUrns: BUILTIN_PERM_URNS,
-    scopes: [],
-    loadedAt: String(Date.now()),
-    builtinReason: getDataMode() === "mock" ? reason : undefined,
   };
 }
 
@@ -112,11 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         return await loadAuthz(session!.userId);
       } catch (error) {
-        if (getDataMode() !== "mock") throw error;
-        return builtinAuthz(
-          session!.userId,
-          error instanceof Error ? error.message : "权限信息加载失败",
-        );
+        const reason = error instanceof Error ? error.message : "权限信息加载失败";
+        const fallback = appConfig.authzFallback?.(session!.userId, reason);
+        if (fallback) return fallback;
+        throw error;
       }
     },
     enabled: Boolean(session),
@@ -132,13 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? authzQuery.error.message
       : "权限信息加载失败"
     : null;
-  /** 非空表示当前菜单是内置兜底（演示数据模式 + adm 不可达），不是后端下发的 */
-  const authzBuiltin = authz?.builtinReason ?? null;
   const authzLoading = Boolean(session) && authzQuery.isPending && !authz;
 
   useEffect(() => {
-    // 内置兜底菜单不落盘：它是演示态的临时结果，不该污染真正登录后缓存的权限视图
-    if (authzQuery.data && !authzQuery.data.builtinReason) saveAuthz(authzQuery.data);
+    if (authzQuery.data && !authzQuery.data.ephemeral) saveAuthz(authzQuery.data);
   }, [authzQuery.data]);
 
   /** 401 / 本地令牌过期：统一清会话、清查询缓存并带原地址回登录页。 */
@@ -163,19 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (account: string, password: string) => {
-      // 摘要由 auth-core 统一做（SM3），这里只传明文；令牌留在 HttpOnly Cookie 里
-      const result = await loginApi(account.trim(), password);
-      const next: AuthSession = {
-        token: "",
-        tokenType: result.tokenType,
-        expireMs: result.expireMs,
-        userId: result.userId,
-        name: result.name,
-        nickName: result.nickName,
-        loginPswdDefault: result.loginPswdDefault,
-        auditPswdSet: result.auditPswdSet,
-        loginLogId: result.loginLogId,
-      };
+      const next = await loginWithPassword(account, password);
       // 切换用户时先清掉上一位用户的权限缓存与所有查询缓存（首页、列表、鉴权视图），
       // 否则 React Query 可能把上一位用户的数据带到新会话里。
       clearAuthz();
@@ -189,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await logoutApi();
+      await logoutRemote();
     } catch {
       /* 令牌已失效时登出接口可能返回业务错误；本地会话仍需清掉 */
     }
@@ -229,7 +192,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       authz,
       authzError,
-      authzBuiltin,
       authzLoading,
       login,
       logout,
@@ -237,25 +199,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasPerm,
       updateSession,
     }),
-    [
-      session,
-      authz,
-      authzError,
-      authzBuiltin,
-      authzLoading,
-      login,
-      logout,
-      refreshAuthz,
-      hasPerm,
-      updateSession,
-    ],
+    [session, authz, authzError, authzLoading, login, logout, refreshAuthz, hasPerm, updateSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth(): AuthContextValue {
+export function useAuth<TAuthz extends SharedAuthz = SharedAuthz>(): AuthContextValue<TAuthz> {
   const context = useContext(AuthContext);
   if (!context) throw new Error("useAuth 必须在 AuthProvider 内使用");
-  return context;
+  return context as unknown as AuthContextValue<TAuthz>;
 }

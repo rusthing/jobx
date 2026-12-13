@@ -19,7 +19,8 @@ import { TrendChart } from "@/components/charts";
 import { ExecutorChip, JobTypeBadge } from "@/components/domain";
 import { JOB_TYPE, JOB_TYPE_META, setDataMode, type JobType } from "@/lib/api";
 import { formatCompact, formatCountdown, formatDuration, formatRelative } from "@/lib/time";
-import { percent, shortId } from "@/lib/utils";
+import { shortId } from "@/lib/utils";
+import { percent } from "@/lib/jobx-utils";
 import { describeCron } from "@/lib/cron";
 
 const TYPE_COLORS: Record<JobType, string> = {

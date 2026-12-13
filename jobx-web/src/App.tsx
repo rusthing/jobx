@@ -4,6 +4,8 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Puzzle } from "lucide-react";
 import { useAuth } from "@/auth/AuthContext";
+import { ProfilePage } from "@/pages/ProfilePage";
+import { appConfig } from "@/app.config";
 import { RequireAuth, RequirePerm } from "@/auth/RequireAuth";
 import { AppShell } from "@/components/layout/AppShell";
 import { Badge, Button, EmptyState, PageHeader, Panel, Spinner } from "@/components/ui/primitives";
@@ -173,10 +175,10 @@ export function AppRoutes() {
     <AuthzPendingPage />
   ) : errorFallback ? (
     <AuthzErrorPage message={authzError} onRetry={refreshAuthz} />
-  ) : rootMenu ? (
+  ) : rootMenu && appConfig.renderRootMenu ? (
     renderMenu(rootMenu)
   ) : defaultPath ? (
-    <Navigate to={defaultPath} replace />
+    <Navigate to={appConfig.homePath ?? defaultPath} replace />
   ) : (
     <NoMenuPage />
   );
@@ -195,6 +197,7 @@ export function AppRoutes() {
           }
         >
           <Route index element={indexElement} />
+          <Route path="profile" element={<ProfilePage />} />
           {menuRoutes.map(({ path, menu }) => (
             <Route key={menu.id} path={path} element={renderMenu(menu)} />
           ))}
