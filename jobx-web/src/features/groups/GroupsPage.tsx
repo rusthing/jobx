@@ -229,61 +229,13 @@ export function GroupsPage() {
           </div>
         </div>
 
-        {/* 空 / 载 / 错三态都落在表格槽位里居中 */}
-        {error ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<CircleSlash className="size-4" />}
-              title="分组列表加载失败"
-              description={error.message}
-              action={
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => refetch()}>
-                    重试
-                  </Button>
-                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                    切换到演示数据
-                  </Button>
-                </div>
-              }
-            />
-          </div>
-        ) : isLoading ? (
-          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-12" />
-            ))}
-          </div>
-        ) : groups.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<Search className="size-4" />}
-              title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
-              description={
-                keywordInput.trim()
-                  ? "换个关键词再试。"
-                  : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
-              }
-              action={
-                keywordInput.trim() ? (
-                  <Button size="sm" onClick={() => setKeywordInput("")}>
-                    清空搜索
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-                    新建分组
-                  </Button>
-                )
-              }
-            />
-          </div>
-        ) : (
-          <div
-            className="table-head min-h-0 flex-1 overflow-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="计划分组表格，可横向滚动"
-          >
+        {/* 表头与工具条始终保留；空 / 载 / 错三态只占用表体状态行。 */}
+        <div
+          className="table-head min-h-0 flex-1 overflow-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="计划分组表格，可横向滚动"
+        >
             <table
               ref={tableRef}
                 className="w-full min-w-[900px] border-separate border-spacing-0 text-left"
@@ -314,7 +266,54 @@ export function GroupsPage() {
                 </tr>
               </thead>
               <tbody>
-                {groups.map((group, index) => {
+                {error || isLoading || groups.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="border-b border-line px-3 py-2">
+                      <div className="flex min-h-[240px] items-center justify-center">
+                        {error ? (
+                          <PanelState
+                            icon={<CircleSlash className="size-4" />}
+                            title="分组列表加载失败"
+                            description={error.message}
+                            action={
+                              <div className="flex gap-2">
+                                <Button size="sm" onClick={() => refetch()}>重试</Button>
+                                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                                  切换到演示数据
+                                </Button>
+                              </div>
+                            }
+                          />
+                        ) : isLoading ? (
+                          <div className="w-full space-y-2 p-4">
+                            {Array.from({ length: 4 }).map((_, index) => (
+                              <Skeleton key={index} className="h-12" />
+                            ))}
+                          </div>
+                        ) : (
+                          <PanelState
+                            icon={<Search className="size-4" />}
+                            title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
+                            description={
+                              keywordInput.trim()
+                                ? "换个关键词再试。"
+                                : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
+                            }
+                            action={
+                              keywordInput.trim() ? (
+                                <Button size="sm" onClick={() => setKeywordInput("")}>清空搜索</Button>
+                              ) : (
+                                <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
+                                  新建分组
+                                </Button>
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : groups.map((group, index) => {
                   const count = jobCounts.get(group.id) ?? 0;
                   return (
                     <tr key={group.id} className="group transition-colors hover:bg-row-hover">
@@ -378,8 +377,7 @@ export function GroupsPage() {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
       </section>
 
       <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
