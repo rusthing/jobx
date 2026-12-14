@@ -467,73 +467,13 @@ export function JobsPage() {
 
         </div>
 
-        {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
-        {error ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<CircleSlash className="size-4" />}
-              title="计划列表加载失败"
-              description={error.message}
-              action={
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => refetch()}>
-                    重试
-                  </Button>
-                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                    切换到演示数据
-                  </Button>
-                </div>
-              }
-            />
-          </div>
-        ) : isLoading ? (
-          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <Skeleton key={index} className="h-12" />
-            ))}
-          </div>
-        ) : !data || data.list.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<Search className="size-4" />}
-              title={filtered ? "没有符合条件的计划" : "还没有任务计划"}
-              description={
-                filtered
-                  ? "换个关键词或清空筛选条件再试。"
-                  : "创建第一条计划：选定执行器编码，再用 cron 或固定间隔描述它该多久跑一次。"
-              }
-              action={
-                filtered ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setKeywordInput("");
-                      setType("all");
-                      setEnabled("all");
-                      setExecutor("all");
-                      setGroup("all");
-                      setRange("all");
-                      setRangeStart(null);
-                      setPage(1);
-                    }}
-                  >
-                    清空筛选
-                  </Button>
-                ) : (
-                  <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-                    新建计划
-                  </Button>
-                )
-              }
-            />
-          </div>
-        ) : (
-          <div
-            className="table-head min-h-0 flex-1 overflow-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="任务计划表格，可横向滚动"
-          >
+        {/* 表头与工具条始终保留；空 / 载 / 错三态只占用表体状态行。 */}
+        <div
+          className="table-head min-h-0 flex-1 overflow-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="任务计划表格，可横向滚动"
+        >
             <table
               ref={tableRef}
                 className="w-full min-w-[1200px] border-separate border-spacing-0 text-left"
@@ -569,7 +509,68 @@ export function JobsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.list.map((job, index) => {
+                {error || isLoading || !data || data.list.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="border-b border-line px-3 py-2">
+                      <div className="flex min-h-[240px] items-center justify-center">
+                        {error ? (
+                          <PanelState
+                            icon={<CircleSlash className="size-4" />}
+                            title="计划列表加载失败"
+                            description={error.message}
+                            action={
+                              <div className="flex gap-2">
+                                <Button size="sm" onClick={() => refetch()}>重试</Button>
+                                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                                  切换到演示数据
+                                </Button>
+                              </div>
+                            }
+                          />
+                        ) : isLoading || !data ? (
+                          <div className="w-full space-y-2 p-4">
+                            {Array.from({ length: 6 }).map((_, index) => (
+                              <Skeleton key={index} className="h-12" />
+                            ))}
+                          </div>
+                        ) : (
+                          <PanelState
+                            icon={<Search className="size-4" />}
+                            title={filtered ? "没有符合条件的计划" : "还没有任务计划"}
+                            description={
+                              filtered
+                                ? "换个关键词或清空筛选条件再试。"
+                                : "创建第一条计划：选定执行器编码，再用 cron 或固定间隔描述它该多久跑一次。"
+                            }
+                            action={
+                              filtered ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    setKeywordInput("");
+                                    setType("all");
+                                    setEnabled("all");
+                                    setExecutor("all");
+                                    setGroup("all");
+                                    setRange("all");
+                                    setRangeStart(null);
+                                    setPage(1);
+                                  }}
+                                >
+                                  清空筛选
+                                </Button>
+                              ) : (
+                                <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
+                                  新建计划
+                                </Button>
+                              )
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : data.list.map((job, index) => {
                   const next = job.nextAssignMs;
                   const disabled = !job.enabled;
                   return (
@@ -688,8 +689,7 @@ export function JobsPage() {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
 
         {data && Number(data.total) > 0 && (
           <div className="shrink-0">

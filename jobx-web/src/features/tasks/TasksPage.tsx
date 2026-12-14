@@ -368,71 +368,13 @@ export function TasksPage() {
           </div>
         </div>
 
-        {/* 空 / 载 / 错三态都落在表格槽位里居中，分页仍固定在卡片底部 */}
-        {error ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<CircleSlash className="size-4" />}
-              title="执行记录加载失败"
-              description={error.message}
-              action={
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => refetch()}>
-                    重试
-                  </Button>
-                  <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                    切换到演示数据
-                  </Button>
-                </div>
-              }
-            />
-          </div>
-        ) : isLoading ? (
-          <div className="min-h-0 flex-1 space-y-2 overflow-auto p-4">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <Skeleton key={index} className="h-11" />
-            ))}
-          </div>
-        ) : !data || data.list.length === 0 ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto">
-            <PanelState
-              icon={<Activity className="size-4" />}
-              title="没有执行记录"
-              description={
-                filtered
-                  ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
-                  : "还没有分派过任务。"
-              }
-              action={
-                filtered ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setStatus("all");
-                      setTaskType("all");
-                      setExecutor("all");
-                      setRange("all");
-                      setRangeStart(null);
-                      setRangeEnd(null);
-                      setCustomStart("");
-                      setCustomEnd("");
-                      setKeywordInput("");
-                      setPage(1);
-                    }}
-                  >
-                    清空筛选
-                  </Button>
-                ) : undefined
-              }
-            />
-          </div>
-        ) : (
-          <div
-            className="table-head min-h-0 flex-1 overflow-auto"
-            tabIndex={0}
-            role="region"
-            aria-label="执行记录表格，可横向滚动"
-          >
+        {/* 表头与工具条始终保留；空 / 载 / 错三态只占用表体状态行。 */}
+        <div
+          className="table-head min-h-0 flex-1 overflow-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="执行记录表格，可横向滚动"
+        >
             <table
               ref={tableRef}
                 className="w-full min-w-[940px] border-separate border-spacing-0 text-left"
@@ -452,7 +394,66 @@ export function TasksPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.list.map((task, index) => {
+                {error || isLoading || !data || data.list.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="border-b border-line px-3 py-2">
+                      <div className="flex min-h-[240px] items-center justify-center">
+                        {error ? (
+                          <PanelState
+                            icon={<CircleSlash className="size-4" />}
+                            title="执行记录加载失败"
+                            description={error.message}
+                            action={
+                              <div className="flex gap-2">
+                                <Button size="sm" onClick={() => refetch()}>重试</Button>
+                                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
+                                  切换到演示数据
+                                </Button>
+                              </div>
+                            }
+                          />
+                        ) : isLoading || !data ? (
+                          <div className="w-full space-y-2 p-4">
+                            {Array.from({ length: 8 }).map((_, index) => (
+                              <Skeleton key={index} className="h-11" />
+                            ))}
+                          </div>
+                        ) : (
+                          <PanelState
+                            icon={<Activity className="size-4" />}
+                            title="没有执行记录"
+                            description={
+                              filtered
+                                ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
+                                : "还没有分派过任务。"
+                            }
+                            action={
+                              filtered ? (
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    setStatus("all");
+                                    setTaskType("all");
+                                    setExecutor("all");
+                                    setRange("all");
+                                    setRangeStart(null);
+                                    setRangeEnd(null);
+                                    setCustomStart("");
+                                    setCustomEnd("");
+                                    setKeywordInput("");
+                                    setPage(1);
+                                  }}
+                                >
+                                  清空筛选
+                                </Button>
+                              ) : undefined
+                            }
+                          />
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ) : data.list.map((task, index) => {
                   const job = task.jobId ? jobById.get(task.jobId) : undefined;
                   const start = toMs(task.execStartMs);
                   const end = toMs(task.execEndMs);
@@ -570,8 +571,7 @@ export function TasksPage() {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
 
         {data && Number(data.total) > 0 && (
           <div className="shrink-0">
