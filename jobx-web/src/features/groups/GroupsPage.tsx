@@ -161,6 +161,7 @@ export function GroupsPage() {
       ),
       confirmText: "删除",
       tone: "danger",
+      audit: true,
     });
     if (!ok) return;
     remove.mutate(group.id, {

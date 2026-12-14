@@ -8,6 +8,7 @@ import { ProfilePage } from "@/pages/ProfilePage";
 import { appConfig } from "@/app.config";
 import { RequireAuth, RequirePerm } from "@/auth/RequireAuth";
 import { AppShell } from "@/components/layout/AppShell";
+import { useScopedAppMenus } from "@/components/layout/use-shell-apps";
 import { Badge, Button, EmptyState, PageHeader, Panel, Spinner } from "@/components/ui/primitives";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -124,6 +125,12 @@ function DataModeBridge() {
 
 export function AppRoutes() {
   const { authz, authzError, authzLoading, refreshAuthz } = useAuth();
+  const {
+    menus: scopedMenus,
+    pending: appsPending,
+    error: appsError,
+    retry: retryApps,
+  } = useScopedAppMenus(authz?.menus, authz?.ephemeral === true);
 
   // 路由以后端菜单为准：外链 / 停用菜单不注册，且同一路径只保留一条。
   // JobX 只有一个应用，按 treeCode 稳定排序后去重，结果可复现。
@@ -132,7 +139,7 @@ export function AppRoutes() {
   const menuRoutes = useMemo(() => {
     const seen = new Set<string>();
     const routes: Array<{ path: string; menu: AdmMenuVo }> = [];
-    const sorted = [...(authz?.menus ?? [])].sort(
+    const sorted = [...scopedMenus].sort(
       (a, b) => a.treeCode.localeCompare(b.treeCode) || a.id.localeCompare(b.id),
     );
     for (const menu of sorted) {
@@ -146,18 +153,18 @@ export function AppRoutes() {
       routes.push({ path, menu });
     }
     return routes;
-  }, [authz?.menus]);
+  }, [scopedMenus]);
 
   const rootMenu = useMemo(
     () =>
-      (authz?.menus ?? []).find(
+      scopedMenus.find(
         (menu) =>
           menu.path === "/" &&
           menu.linkType === 1 &&
           menu.enabled !== false &&
           !isCrossShell(menu),
       ) ?? null,
-    [authz?.menus],
+    [scopedMenus],
   );
 
   // 没配根菜单时，首页落到第一个已登记的非根页面，避免落到占位页。
@@ -168,13 +175,18 @@ export function AppRoutes() {
       .find((path) => path && path !== "/") ?? null;
 
   // 权限未返回或失败且无缓存时，直接访问任意深链都不应显示 404。
-  const pendingFallback = authzLoading && !authz;
-  const errorFallback = Boolean(authzError) && !authz;
+  const pendingFallback = (authzLoading && !authz) || appsPending;
+  const errorFallback = (Boolean(authzError) && !authz) || Boolean(appsError);
+  const scopeErrorMessage = appsError instanceof Error ? appsError.message : undefined;
+  const retryScope = () => {
+    if (appsError) retryApps();
+    else refreshAuthz();
+  };
 
   const indexElement = pendingFallback ? (
     <AuthzPendingPage />
   ) : errorFallback ? (
-    <AuthzErrorPage message={authzError} onRetry={refreshAuthz} />
+    <AuthzErrorPage message={scopeErrorMessage ?? authzError} onRetry={retryScope} />
   ) : rootMenu && appConfig.renderRootMenu ? (
     renderMenu(rootMenu)
   ) : defaultPath ? (
@@ -182,6 +194,14 @@ export function AppRoutes() {
   ) : (
     <NoMenuPage />
   );
+
+  // 目录未就绪/失败时不能挂载静态业务路由或权限门，否则会抢先显示 404/拒绝页。
+  const scopeGate = appsPending ? (
+    <AuthzPendingPage />
+  ) : appsError ? (
+    <AuthzErrorPage message={scopeErrorMessage ?? authzError} onRetry={retryScope} />
+  ) : null;
+  if (scopeGate) return scopeGate;
 
   return (
     <>
@@ -207,7 +227,7 @@ export function AppRoutes() {
               pendingFallback ? (
                 <AuthzPendingPage />
               ) : errorFallback ? (
-                <AuthzErrorPage message={authzError} onRetry={refreshAuthz} />
+                <AuthzErrorPage message={scopeErrorMessage ?? authzError} onRetry={retryScope} />
               ) : (
                 <NotFoundPage />
               )

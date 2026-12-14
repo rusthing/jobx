@@ -17,6 +17,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { AppRoutes } from "@/App";
 import "@/app-navigation";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { useScopedAppMenus } from "@/components/layout/use-shell-apps";
 import { ConfirmProvider, ToastProvider } from "@/components/ui/overlay";
 import { markFederated } from "@/lib/shell";
 import { titleOfPath } from "./title";
@@ -47,8 +48,9 @@ const queryClient = new QueryClient({
 function RouteReporter({ onRoute }: { onRoute?: JobxFederatedProps["onRoute"] }) {
   const { pathname } = useLocation();
   const { authz } = useAuth();
+  const { menus: scopedMenus } = useScopedAppMenus(authz?.menus, authz?.ephemeral === true);
   // 菜单来自 /adm/auth/me：首帧可能还没有，返回后由 title 的变化再报一次。
-  const title = titleOfPath(pathname, authz?.menus ?? []);
+  const title = titleOfPath(pathname, scopedMenus);
   useEffect(() => {
     if (pathname === "/login") return; // 登录页不改窗口标题
     onRoute?.(pathname, title);

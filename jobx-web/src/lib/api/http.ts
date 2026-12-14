@@ -39,13 +39,15 @@ export class ApiError extends Error {
   readonly status: number;
   readonly result?: number;
   readonly detail?: string;
+  readonly code?: string;
 
-  constructor(message: string, status: number, result?: number, detail?: string) {
+  constructor(message: string, status: number, result?: number, detail?: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.result = result;
     this.detail = detail;
+    this.code = code;
   }
 
   /** 网络层完全没通（区别于服务端返回的业务错误） */
@@ -169,11 +171,15 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (payload.result !== 1) {
+    // 网关可能在 HTTP 200 的 Ro 信封里返回 ADM00005；与 HTTP 401 一样先清理会话，
+    // 否则 jobs/groups/tasks 等旧客户端会停留在“看似已登录”的状态。
+    if (payload.code === "ADM00005") handleUnauthorized();
     throw new ApiError(
       describeApiError(response.status, payload.result, payload.msg, payload.detail),
       response.status,
       payload.result,
       payload.detail,
+      payload.code,
     );
   }
 

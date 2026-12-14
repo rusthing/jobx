@@ -277,6 +277,7 @@ export function JobsPage() {
       ),
       confirmText: "删除",
       tone: "danger",
+      audit: true,
     });
     if (!ok) return;
     remove.mutate(job.id, {
