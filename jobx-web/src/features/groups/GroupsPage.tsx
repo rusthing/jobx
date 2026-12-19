@@ -263,7 +263,7 @@ export function GroupsPage() {
                     sort={sort}
                     onSort={(field) => setSort((current) => nextSort(current, field))}
                   />
-                  <th className="col-sticky-right w-[132px] px-4 py-2 font-semibold">
+                  <th className="col-sticky-right w-px whitespace-nowrap px-4 py-2 font-semibold">
                     操作
                   </th>
                 </tr>
@@ -361,7 +361,7 @@ export function GroupsPage() {
                         </div>
                         <div className="text-[10px] text-muted">{formatCompact(group.updateMs)}</div>
                       </td>
-                      <td className="col-sticky-right w-[132px] px-4 py-2.5">
+                      <td className="col-sticky-right w-px whitespace-nowrap px-4 py-2.5">
                         <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                           <IconButton label="编辑" onClick={() => openEdit(group)}>
                             <Pencil className="size-3.5" />

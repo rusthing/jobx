@@ -506,7 +506,7 @@ export function JobsPage() {
                   </th>
                   <th
                     ref={actionHeadRef}
-                    className="col-sticky-right w-[132px] px-4 py-2 font-semibold"
+                    className="col-sticky-right w-px whitespace-nowrap px-4 py-2 font-semibold"
                   >
                     操作
                   </th>
@@ -671,7 +671,7 @@ export function JobsPage() {
                         />
                       </td>
 
-                      <td className="col-sticky-right w-[132px] px-4 py-2.5">
+                      <td className="col-sticky-right w-px whitespace-nowrap px-4 py-2.5">
                         <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
                           <IconButton
                             label="立即触发"

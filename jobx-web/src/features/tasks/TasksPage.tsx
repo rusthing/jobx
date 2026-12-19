@@ -4,7 +4,6 @@ import { Activity, CircleSlash, RotateCcw } from "lucide-react";
 import {
   Button,
   IconButton,
-  Input,
   PageHeader,
   Pagination,
   PanelState,
@@ -24,6 +23,8 @@ import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { useDebounced } from "@/hooks/use-debounce";
 import { useNow } from "@/hooks/use-now";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { minuteText, msToRangeValue, rangeValueToMs } from "@/lib/date-range";
 import {
   TASK_STATUS,
   TASK_TYPE,
@@ -36,8 +37,6 @@ import {
   formatCompact,
   formatDuration,
   formatRelative,
-  fromDateTimeLocal,
-  toDateTimeLocal,
   toMs,
 } from "@/lib/time";
 import { isStaleTask } from "@/lib/metrics";
@@ -46,15 +45,12 @@ import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
 const PAGE_SIZE = 25;
 
-type TimeRange = "all" | "1h" | "24h" | "7d" | "custom";
-
-const TIME_RANGES: Array<{ value: TimeRange; label: string; ms?: number }> = [
-  { value: "all", label: "全部时间" },
-  { value: "1h", label: "1 小时内", ms: 3_600_000 },
-  { value: "24h", label: "24 小时内", ms: 24 * 3_600_000 },
-  { value: "7d", label: "7 天内", ms: 7 * 24 * 3_600_000 },
-  { value: "custom", label: "自定义" },
-];
+/** 相对窗口：结束取「现在」，按分钟精度回填。 */
+function relativeRange(hours: number): { start: string; end: string } {
+  const end = new Date();
+  const start = new Date(end.getTime() - hours * 3_600_000);
+  return { start: minuteText(start), end: minuteText(end) };
+}
 
 export function TasksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -70,11 +66,8 @@ export function TasksPage() {
   });
   const [taskType, setTaskType] = useState<TaskType | "all">("all");
   const [executor, setExecutor] = useState("all");
-  const [range, setRange] = useState<TimeRange>("all");
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
-  const [customStart, setCustomStart] = useState("");
-  const [customEnd, setCustomEnd] = useState("");
   const [page, setPage] = useState(1);
   const { prefs, hidden, setHidden } = useTablePrefs("tasks");
   // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
@@ -98,33 +91,12 @@ export function TasksPage() {
     setPage(1);
   };
 
-  const changeRange = (next: TimeRange) => {
-    setRange(next);
-    if (next === "custom") {
-      // 从当前快选窗口接着改；查询条件先撤掉，等用户点「应用」再生效，上界留空表示「至今」
-      setCustomStart(toDateTimeLocal(rangeStart));
-      setCustomEnd(toDateTimeLocal(rangeEnd));
-      setRangeStart(null);
-      setRangeEnd(null);
-    } else {
-      const span = TIME_RANGES.find((item) => item.value === next)?.ms;
-      setRangeStart(span ? Date.now() - span : null);
-      setRangeEnd(null);
-    }
-    setPage(1);
-  };
-
-  const applyCustomRange = () => {
-    const start = fromDateTimeLocal(customStart);
-    const rawEnd = fromDateTimeLocal(customEnd);
-    // datetime-local 默认只到分钟；上界补到该分钟最后一秒，避免整分钟的记录被漏掉
-    const end = rawEnd ? String(Number(rawEnd) + 59_999) : null;
-    if (start && end && Number(start) > Number(end)) {
-      toast.error("时间范围无效", "开始时间不能晚于结束时间");
-      return;
-    }
-    setRangeStart(start ? Number(start) : null);
-    setRangeEnd(end ? Number(end) : null);
+  /** 统一时间范围控件：快捷项直接生效，不再需要「自定义 + 应用」两步。 */
+  const changeRange = (next: { start?: string; end?: string }) => {
+    const start = rangeValueToMs(next.start, "datetime", "start");
+    const end = rangeValueToMs(next.end, "datetime", "end");
+    setRangeStart(start ?? null);
+    setRangeEnd(end ?? null);
     setPage(1);
   };
 
@@ -134,11 +106,8 @@ export function TasksPage() {
     setStatus("all");
     setTaskType("all");
     setExecutor("all");
-    setRange("all");
     setRangeStart(null);
     setRangeEnd(null);
-    setCustomStart("");
-    setCustomEnd("");
     setSort(null);
     setPage(1);
   };
@@ -201,7 +170,7 @@ export function TasksPage() {
   }, [data, page]);
 
   const filtered =
-    keyword || status !== "all" || taskType !== "all" || executor !== "all" || range !== "all";
+    keyword || status !== "all" || taskType !== "all" || executor !== "all" || rangeStart !== null || rangeEnd !== null;
 
   const openDetail = (task: Task) => setSelected(task);
   // 抽屉是 memo 化的，onClose 必须是稳定引用（页面每秒会 tick 一次）
@@ -315,37 +284,17 @@ export function TasksPage() {
             ))}
           </Select>
 
-          <OptionButtons
-            ariaLabel="按分派时间筛选"
-            value={range}
+          <DateRangePicker
+            label="分派时间"
+            precision="datetime"
+            value={{ start: msToRangeValue(rangeStart, "datetime"), end: msToRangeValue(rangeEnd, "datetime") }}
             onChange={changeRange}
-            options={TIME_RANGES.map((item) => ({ value: item.value, label: item.label }))}
+            presets={[
+              { label: "最近 1 小时", value: () => relativeRange(1) },
+              { label: "最近 24 小时", value: () => relativeRange(24) },
+              { label: "最近 7 天", value: () => relativeRange(24 * 7) },
+            ]}
           />
-
-          {range === "custom" && (
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="datetime-local"
-                value={customStart}
-                onChange={(event) => setCustomStart(event.target.value)}
-                aria-label="分派时间起始"
-                title="分派时间起始（本地时间）"
-                className="h-9 shrink-0 basis-[164px] text-[12px]"
-              />
-              <span className="text-[11px] text-muted">至</span>
-              <Input
-                type="datetime-local"
-                value={customEnd}
-                onChange={(event) => setCustomEnd(event.target.value)}
-                aria-label="分派时间截止"
-                title="分派时间截止（本地时间），留空表示至今"
-                className="h-9 shrink-0 basis-[164px] text-[12px]"
-              />
-              <Button size="sm" onClick={applyCustomRange}>
-                应用
-              </Button>
-            </div>
-          )}
 
           <button
             type="button"
@@ -393,7 +342,7 @@ export function TasksPage() {
                   <SortTh label="分派时间" field="assign_ms" sort={sort} onSort={changeSort} />
                   <SortTh label="执行开始" field="exec_start_ms" sort={sort} onSort={changeSort} />
                   <th className="w-[92px] px-3 py-2 font-semibold">耗时</th>
-                  <th className="col-sticky-right w-[96px] px-4 py-2" />
+                  <th className="col-sticky-right w-px whitespace-nowrap px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -438,11 +387,8 @@ export function TasksPage() {
                                     setStatus("all");
                                     setTaskType("all");
                                     setExecutor("all");
-                                    setRange("all");
                                     setRangeStart(null);
                                     setRangeEnd(null);
-                                    setCustomStart("");
-                                    setCustomEnd("");
                                     setKeywordInput("");
                                     setPage(1);
                                   }}
@@ -558,7 +504,7 @@ export function TasksPage() {
                         </span>
                       </td>
 
-                      <td className="col-sticky-right w-[96px] px-4 py-2.5 text-right">
+                      <td className="col-sticky-right w-px whitespace-nowrap px-4 py-2.5 text-right">
                         <IconButton
                           label="查看详情"
                           onClick={(event) => {

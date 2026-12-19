@@ -3,6 +3,7 @@ import { AlertCircle, Braces, CalendarClock, Play, Sparkles, Wand2 } from "lucid
 import { Badge, Button, Field, Input, Select, Textarea } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { Drawer } from "@/components/ui/overlay";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { CRON_PRESETS, describeCron, nextRuns, normalizeCron, validateCron } from "@/lib/cron";
 import { JOB_TYPE, type Group, type Job, type JobInput, type JobType } from "@/lib/api";
 import {
@@ -521,24 +522,16 @@ function JobFormDrawerImpl({
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="有效开始" hint="留空表示立即生效">
-              <Input
-                type="datetime-local"
-                value={form.validBegin}
-                onChange={(event) => set("validBegin", event.target.value)}
-                className="font-mono text-[12.5px]"
-              />
-            </Field>
-            <Field label="有效结束" error={showError("validRange")} hint="超出后不再分派">
-              <Input
-                type="datetime-local"
-                value={form.validEnd}
-                onChange={(event) => set("validEnd", event.target.value)}
-                className="font-mono text-[12.5px]"
-              />
-            </Field>
-          </div>
+          <Field label="有效期" error={showError("validRange")} hint="留空表示立即生效、不限结束；超出后不再分派">
+            <DateRangePicker
+              precision="datetime"
+              value={{ start: form.validBegin, end: form.validEnd }}
+              onChange={(next) => {
+                set("validBegin", next.start ?? "");
+                set("validEnd", next.end ?? "");
+              }}
+            />
+          </Field>
 
           <Field
             label="任务保留时长"
