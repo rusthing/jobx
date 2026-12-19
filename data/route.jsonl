@@ -73,3 +73,4 @@
 {"m":"PUT","p":"/jobx/group","a":"authz","g":"002001003"}
 {"m":"PUT","p":"/jobx/job","a":"authz","g":"002001001"}
 {"m":"PUT","p":"/jobx/task","a":"authz","g":"002001002"}
+{"m":"GET","p":"/jobx/openapi.json","a":"authn"}
