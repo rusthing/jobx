@@ -311,13 +311,12 @@ export function TableTools({
 }
 
 /**
- * 列表工具栏右侧的常驻块：排序状态胶囊 + 共 N 条 + 工具四件套。
+ * 列表工具栏右侧的常驻块：排序状态胶囊 + 工具四件套。
  *
- * 页面的条件区（搜索 / 筛选 / 查询 / 重置）留在左边自己排；这里只负责右角，
- * 保证三个前端「右上角长得一样、行为一样」。
+ * 页面的条件区（搜索 / 筛选 / 重置）留在左边自己排；这里只负责右角，
+ * 保证三个前端「右上角长得一样、行为一样」。条数统一在列表左下角，这里不再重复。
  */
 export function TableToolGroup({
-  total,
   sort,
   sortLabels,
   onClearSort,
@@ -331,7 +330,6 @@ export function TableToolGroup({
   treeActions,
   className,
 }: {
-  total?: number;
   sort?: TableSort | null;
   sortLabels?: Record<string, string>;
   onClearSort?: () => void;
@@ -360,9 +358,6 @@ export function TableToolGroup({
           </span>
           <RotateCcw size={10} className="shrink-0 opacity-60" />
         </button>
-      ) : null}
-      {total !== undefined ? (
-        <span className="hidden shrink-0 text-[11.5px] whitespace-nowrap text-muted tabular-nums sm:inline">共 {total} 条</span>
       ) : null}
       {treeActions}
       <TableTools

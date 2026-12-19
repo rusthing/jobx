@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Activity, CircleSlash } from "lucide-react";
+import { Activity, CircleSlash, RotateCcw } from "lucide-react";
 import {
   Button,
   IconButton,
@@ -347,14 +347,17 @@ export function TasksPage() {
             </div>
           )}
 
-          <Button size="sm" variant="ghost" onClick={resetFilters}>
-            重置
-          </Button>
+          <button
+            type="button"
+            onClick={resetFilters}
+            aria-label="重置关键字与筛选条件"
+            title="重置关键字与筛选条件"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
+          >
+            <RotateCcw size={15} />
+          </button>
 
           <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
-            <span className="hidden shrink-0 text-[11.5px] whitespace-nowrap text-muted tabular-nums sm:inline">
-              共 {total} 条
-            </span>
             <TableTools
               columns={HIDEABLE_COLUMNS}
               hidden={hidden}
