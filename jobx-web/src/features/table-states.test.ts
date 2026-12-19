@@ -4,7 +4,10 @@ import jobsPage from "./jobs/JobsPage.tsx?raw";
 import tasksPage from "./tasks/TasksPage.tsx?raw";
 
 /** 已迁到母版 SpecTable 的页面：三态走 locale.emptyText，表头由表格统一渲染 */
-const specCases = [{ name: "计划分组", source: groupsPage, errorTitle: "分组列表加载失败" }];
+const specCases = [
+  { name: "计划分组", source: groupsPage, errorTitle: "分组列表加载失败" },
+  { name: "任务计划", source: jobsPage, errorTitle: "计划列表加载失败" },
+];
 
 describe.each(specCases)("$name 三态不整表替换", ({ source, errorTitle }) => {
   it("使用 SpecTable，错误态可重试", () => {
@@ -18,13 +21,6 @@ describe.each(specCases)("$name 三态不整表替换", ({ source, errorTitle })
 });
 
 const legacyCases = [
-  {
-    name: "任务计划",
-    source: jobsPage,
-    condition: "error || isLoading || !data || data.list.length === 0",
-    colSpan: "colSpan={8}",
-    errorTitle: "计划列表加载失败",
-  },
   {
     name: "执行记录",
     source: tasksPage,
