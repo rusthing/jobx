@@ -5,34 +5,20 @@ import {
   Button,
   IconButton,
   PageHeader,
-  Pagination,
   PanelState,
   SearchInput,
-  Select,
-  Skeleton,
   Switch,
 } from "@/components/ui/primitives";
-import { OptionButtons } from "@/components/ui/OptionButtons";
-import { SortTh, nextSort, orderByParam, type TableSort } from "@/components/ui/table-sort";
-import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
-import { useColumnResize } from "@/lib/table-resize";
-import { useTablePrefs } from "@/lib/table-prefs";
+import { orderByParam } from "@/components/ui/table-sort";
+import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
 import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { useDebounced } from "@/hooks/use-debounce";
 import { useNow } from "@/hooks/use-now";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { minuteText, msToRangeValue, rangeValueToMs } from "@/lib/date-range";
-import {
-  TASK_STATUS,
-  TASK_TYPE,
-  setDataMode,
-  type Task,
-  type TaskStatus,
-  type TaskType,
-} from "@/lib/api";
+import { TASK_STATUS, TASK_TYPE, setDataMode, type Task } from "@/lib/api";
 import {
   formatCompact,
   formatDuration,
@@ -45,13 +31,6 @@ import { TaskDetailDrawer } from "./TaskDetailDrawer";
 
 const PAGE_SIZE = 25;
 
-/** 相对窗口：结束取「现在」，按分钟精度回填。 */
-function relativeRange(hours: number): { start: string; end: string } {
-  const end = new Date();
-  const start = new Date(end.getTime() - hours * 3_600_000);
-  return { start: minuteText(start), end: minuteText(end) };
-}
-
 export function TasksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -59,55 +38,23 @@ export function TasksPage() {
 
   const [keywordInput, setKeywordInput] = useState("");
   const keyword = useDebounced(keywordInput, 300);
-  const [status, setStatus] = useState<TaskStatus | "all">(() => {
-    if (!searchParams.has("status")) return "all";
+  // 状态 / 来源 / 执行器 / 分派时间都是列筛选；深链 ?status=N 预置成枚举条件
+  const [colFilters, setColFilters] = useState<ColumnFilterValues>(() => {
+    if (!searchParams.has("status")) return {};
     const raw = Number(searchParams.get("status"));
-    return raw === 0 || raw === 1 || raw === 2 ? (raw as TaskStatus) : "all";
+    const initial: ColumnFilterValues = {};
+    if (raw === 0 || raw === 1 || raw === 2) initial.status = { kind: "enum", values: [String(raw)] };
+    return initial;
   });
-  const [taskType, setTaskType] = useState<TaskType | "all">("all");
-  const [executor, setExecutor] = useState("all");
-  const [rangeStart, setRangeStart] = useState<number | null>(null);
-  const [rangeEnd, setRangeEnd] = useState<number | null>(null);
   const [page, setPage] = useState(1);
-  const { prefs, hidden, setHidden } = useTablePrefs("tasks");
-  // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
-  const tableRef = useColumnResize("tasks");
-  const [fullscreen, setFullscreen] = useState(false);
-
-  // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
-  const HIDEABLE_COLUMNS: TableColumnOption[] = [
-    { key: "col3", label: "状态" },
-    { key: "col4", label: "执行器" },
-    { key: "col5", label: "分派时间" },
-    { key: "col6", label: "执行开始" },
-    { key: "col7", label: "耗时" },
-  ];
   const [auto, setAuto] = useState(true);
   const [selected, setSelected] = useState<Task | null>(null);
-  const [sort, setSort] = useState<TableSort | null>(null);
-
-  const changeSort = (field: string) => {
-    setSort((current) => nextSort(current, field));
-    setPage(1);
-  };
-
-  /** 统一时间范围控件：快捷项直接生效，不再需要「自定义 + 应用」两步。 */
-  const changeRange = (next: { start?: string; end?: string }) => {
-    const start = rangeValueToMs(next.start, "datetime", "start");
-    const end = rangeValueToMs(next.end, "datetime", "end");
-    setRangeStart(start ?? null);
-    setRangeEnd(end ?? null);
-    setPage(1);
-  };
+  const [sort, setSort] = useState<SpecSort | null>(null);
 
   // 重置：条件、时间窗口、排序一次清掉，页码回到第 1 页（「查询」在 jobx 是即时查询，故只留重置）
   const resetFilters = () => {
     setKeywordInput("");
-    setStatus("all");
-    setTaskType("all");
-    setExecutor("all");
-    setRangeStart(null);
-    setRangeEnd(null);
+    setColFilters({});
     setSort(null);
     setPage(1);
   };
@@ -116,7 +63,9 @@ export function TasksPage() {
   useEffect(() => {
     if (!searchParams.has("status")) return;
     const raw = Number(searchParams.get("status"));
-    if (raw === 0 || raw === 1 || raw === 2) setStatus(raw as TaskStatus);
+    if (raw === 0 || raw === 1 || raw === 2) {
+      setColFilters((prev) => ({ ...prev, status: { kind: "enum", values: [String(raw)] } }));
+    }
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -127,25 +76,6 @@ export function TasksPage() {
     );
   }, [searchParams, setSearchParams]);
 
-  const query = useMemo(
-    () => ({
-      keyword: keyword || undefined,
-      status: status === "all" ? undefined : status,
-      taskType: taskType === "all" ? undefined : taskType,
-      executorCode: executor === "all" ? undefined : executor,
-      // 时间基准在切换时固定，自动刷新不会让窗口一直向前滑动
-      assignAfterMs: rangeStart ? String(rangeStart) : undefined,
-      assignBeforeMs: rangeEnd ? String(rangeEnd) : undefined,
-      page,
-      size: PAGE_SIZE,
-      orderBy: orderByParam(sort, "assign_ms:desc"),
-    }),
-    [keyword, status, taskType, executor, rangeStart, rangeEnd, page, sort],
-  );
-
-  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } = useTasksPage(query, {
-    poll: auto,
-  });
   const allJobs = useAllJobs();
 
   const detail = useTaskDetail(selected?.id ?? null);
@@ -159,6 +89,146 @@ export function TasksPage() {
     [allJobs.data],
   );
 
+  /** 列声明：状态 / 来源 / 执行器 / 分派时间都在表头筛，工具条只留关键字 */
+  const columns: SpecColumn<Task>[] = [
+    {
+      key: "job",
+      title: "任务计划",
+      render: (_value, task) => {
+        const job = task.jobId ? jobById.get(task.jobId) : undefined;
+        return (
+          <>
+            <div className="truncate text-[12.5px] font-medium text-ink">
+              {job?.name ??
+                (task.jobId ? <span title={task.jobId}>#{shortId(task.jobId)}</span> : "-- 未关联计划")}
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-muted">
+              <span title={task.id}>#{shortId(task.id)}</span>
+              <span className="text-line-strong">·</span>
+              <span>{task.taskType === TASK_TYPE.immediate ? "立即" : "计划"}</span>
+            </div>
+          </>
+        );
+      },
+      filter: { field: "keyword", type: "text" },
+    },
+    {
+      key: "status",
+      title: "状态",
+      sortField: "status",
+      render: (_value, task) => <StatusBadge task={task} />,
+      filter: {
+        field: "status",
+        type: "number",
+        options: [
+          { value: String(TASK_STATUS.running), label: "运行中" },
+          { value: String(TASK_STATUS.success), label: "成功" },
+          { value: String(TASK_STATUS.failed), label: "失败" },
+          { value: String(TASK_STATUS.skipped), label: "跳过" },
+        ],
+      },
+    },
+    {
+      key: "executor_code",
+      title: "执行器",
+      sortField: "executor_code",
+      render: (_value, task) => (
+        <>
+          <ExecutorChip code={task.executorCode} />
+          {task.executorInstance && (
+            <div className="mt-1 max-w-[170px] truncate font-mono text-[10px] text-muted">{task.executorInstance}</div>
+          )}
+        </>
+      ),
+      filter: { field: "executor_code", type: "code", options: executors.map((code) => ({ value: code, label: code })) },
+    },
+    {
+      key: "assign_ms",
+      title: "分派时间",
+      sortField: "assign_ms",
+      align: "right",
+      render: (_value, task) => (
+        <>
+          <div className="tnum text-[11.5px] text-ink-soft">{formatCompact(task.assignMs)}</div>
+          <div className="text-[10px] text-muted">{formatRelative(task.assignMs, now)}</div>
+        </>
+      ),
+      filter: { field: "assign_ms", type: "datetime", precision: "datetime" },
+    },
+    {
+      key: "exec_start_ms",
+      title: "执行开始",
+      sortField: "exec_start_ms",
+      align: "right",
+      render: (_value, task) => {
+        const start = toMs(task.execStartMs);
+        return (
+          <>
+            <div className="tnum text-[11.5px] text-ink-soft">{start === null ? "--" : formatCompact(start)}</div>
+            {task.scheduledExecStartMs && (
+              <div className="text-[10px] text-muted">计划 {formatCompact(task.scheduledExecStartMs)}</div>
+            )}
+          </>
+        );
+      },
+      filter: { field: "exec_start_ms", type: "datetime", precision: "datetime" },
+    },
+    {
+      key: "duration",
+      title: "耗时",
+      align: "right",
+      render: (_value, task) => {
+        const start = toMs(task.execStartMs);
+        const end = toMs(task.execEndMs);
+        const duration = start !== null && end !== null ? end - start : null;
+        const queued = task.status === TASK_STATUS.running && start === null;
+        const stale = isStaleTask(task, now);
+        return (
+          <span
+            className={cn(
+              "tnum font-mono text-[11.5px]",
+              duration !== null ? "text-ink" : stale ? "text-danger" : "text-muted",
+            )}
+            title={stale ? "状态长时间没有推进，执行器可能已经失联，系统会按设定自动回收" : undefined}
+          >
+            {duration !== null
+              ? formatDuration(duration)
+              : queued
+                ? stale
+                  ? "待执行 · 已超时"
+                  : "待执行"
+                : start !== null
+                  ? formatDuration(now - start)
+                  : "--"}
+          </span>
+        );
+      },
+    },
+    {
+      key: "ops",
+      title: "操作",
+      width: 72,
+      render: (_value, task) => (
+        <IconButton label="查看详情" onClick={(event) => { event.stopPropagation(); openDetail(task); }}>
+          <Activity className="size-3.5" />
+        </IconButton>
+      ),
+    },
+  ];
+
+  const query = useMemo(
+    () => ({
+      keyword: keyword || undefined,
+      // 分派时间范围也由列筛选给出（两端都在时是 bt），自动刷新不会让窗口向前滑动
+      ...specColumnFilterParams(columns, colFilters),
+      page,
+      size: PAGE_SIZE,
+      orderBy: orderByParam(sort, "assign_ms:desc"),
+    }),
+    [columns, colFilters, keyword, page, sort],
+  );
+
+  const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, { poll: auto });
   const total = Number(data?.total ?? 0);
   const pageNum = Number(data?.pageNum ?? page);
 
@@ -169,8 +239,7 @@ export function TasksPage() {
     if (page > pages) setPage(pages);
   }, [data, page]);
 
-  const filtered =
-    keyword || status !== "all" || taskType !== "all" || executor !== "all" || rangeStart !== null || rangeEnd !== null;
+  const filtered = Boolean(keyword) || Object.keys(colFilters).length > 0;
 
   const openDetail = (task: Task) => setSelected(task);
   // 抽屉是 memo 化的，onClose 必须是稳定引用（页面每秒会 tick 一次）
@@ -219,319 +288,66 @@ export function TasksPage() {
       />
 
       {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
-      <section
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel",
-          fullscreen && "fixed inset-0 z-[70] rounded-none",
-        )}
-      >
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
-          <SearchInput
-            value={keywordInput}
-            onChange={(value) => {
-              setKeywordInput(value);
-              setPage(1);
-            }}
-            placeholder="搜索执行编号或执行器名称…"
-            ariaLabel="搜索执行记录"
-            size="md"
-            className="min-w-[200px] flex-1"
-          />
-
-          <OptionButtons
-            ariaLabel="按执行状态筛选"
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-            options={[
-              { value: "all", label: "全部" },
-              { value: TASK_STATUS.running, label: "运行中" },
-              { value: TASK_STATUS.success, label: "成功" },
-              { value: TASK_STATUS.failed, label: "失败" },
-              { value: TASK_STATUS.skipped, label: "跳过" },
-            ]}
-          />
-
-          <OptionButtons
-            ariaLabel="按来源筛选"
-            value={taskType}
-            onChange={(value) => {
-              setTaskType(value);
-              setPage(1);
-            }}
-            options={[
-              { value: "all", label: "全部来源" },
-              { value: TASK_TYPE.immediate, label: "立即执行" },
-              { value: TASK_TYPE.scheduled, label: "计划执行" },
-            ]}
-          />
-
-          <Select
-            value={executor}
-            onChange={(event) => {
-              setExecutor(event.target.value);
-              setPage(1);
-            }}
-            className="h-9 shrink-0 basis-[142px] font-mono text-[12px]"
-          >
-            <option value="all">全部执行器</option>
-            {executors.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </Select>
-
-          <DateRangePicker
-            label="分派时间"
-            precision="datetime"
-            value={{ start: msToRangeValue(rangeStart, "datetime"), end: msToRangeValue(rangeEnd, "datetime") }}
-            onChange={changeRange}
-            presets={[
-              { label: "最近 1 小时", value: () => relativeRange(1) },
-              { label: "最近 24 小时", value: () => relativeRange(24) },
-              { label: "最近 7 天", value: () => relativeRange(24 * 7) },
-            ]}
-          />
-
-          <button
-            type="button"
-            onClick={resetFilters}
-            aria-label="重置关键字与筛选条件"
-            title="重置关键字与筛选条件"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
-          >
-            <RotateCcw size={15} />
-          </button>
-
-          <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
-            <TableTools
-              columns={HIDEABLE_COLUMNS}
-              hidden={hidden}
-              onHiddenChange={setHidden}
-              onRefresh={() => void refetch()}
-              refreshing={isFetching}
-              fullscreen={fullscreen}
-              onToggleFullscreen={() => setFullscreen((current) => !current)}
-              density={prefs.density}
-            />
-          </div>
-        </div>
-
-        {/* 表头与工具条始终保留；空 / 载 / 错三态只占用表体状态行。 */}
-        <div
-          className="table-head min-h-0 flex-1 overflow-auto"
-          tabIndex={0}
-          role="region"
-          aria-label="执行记录表格，可横向滚动"
-        >
-            <table
-              ref={tableRef}
-                className="w-full min-w-[940px] border-separate border-spacing-0 text-left"
-                data-density={prefs.density}
-                data-hide={hidden.join(" ")}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+        <SpecTable<Task>
+          pageKey="tasks"
+          minWidth={940}
+          columns={columns}
+          dataSource={data?.list ?? []}
+          rowKey="id"
+          loading={isLoading}
+          onReload={() => void refetch()}
+          sort={sort}
+          onSortChange={(next) => { setPage(1); setSort(next); }}
+          columnFilters={colFilters}
+          onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
+          rowClassName={() => "cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"}
+          onRow={(task) => ({ onClick: () => openDetail(task) })}
+          toolbarLeft={
+            <>
+              <SearchInput
+                value={keywordInput}
+                onChange={(value) => { setKeywordInput(value); setPage(1); }}
+                placeholder="搜索执行编号或执行器名称…"
+                ariaLabel="搜索执行记录"
+                size="md"
+                className="min-w-[200px] flex-1"
+              />
+              <button
+                type="button"
+                onClick={resetFilters}
+                aria-label="重置关键字与筛选条件"
+                title="重置关键字与筛选条件"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
               >
-              <thead>
-                <tr className="text-[11px] text-ink-soft">
-                  <th className="col-seq px-2 py-2 font-semibold">序号</th>
-                  <th className="col-sticky px-3 py-2 font-semibold">任务计划</th>
-                  <SortTh className="px-4" label="状态" field="status" sort={sort} onSort={changeSort} />
-                  <SortTh label="执行器" field="executor_code" sort={sort} onSort={changeSort} />
-                  <SortTh label="分派时间" field="assign_ms" sort={sort} onSort={changeSort} />
-                  <SortTh label="执行开始" field="exec_start_ms" sort={sort} onSort={changeSort} />
-                  <th className="w-[92px] px-3 py-2 font-semibold">耗时</th>
-                  <th className="col-sticky-right w-px whitespace-nowrap px-4 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {error || isLoading || !data || data.list.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="border-b border-line px-3 py-2">
-                      <div className="flex min-h-[240px] items-center justify-center">
-                        {error ? (
-                          <PanelState
-                            icon={<CircleSlash className="size-4" />}
-                            title="执行记录加载失败"
-                            description={error.message}
-                            action={
-                              <div className="flex gap-2">
-                                <Button size="sm" onClick={() => refetch()}>重试</Button>
-                                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                                  切换到演示数据
-                                </Button>
-                              </div>
-                            }
-                          />
-                        ) : isLoading || !data ? (
-                          <div className="w-full space-y-2 p-4">
-                            {Array.from({ length: 8 }).map((_, index) => (
-                              <Skeleton key={index} className="h-11" />
-                            ))}
-                          </div>
-                        ) : (
-                          <PanelState
-                            icon={<Activity className="size-4" />}
-                            title="没有执行记录"
-                            description={
-                              filtered
-                                ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。"
-                                : "还没有分派过任务。"
-                            }
-                            action={
-                              filtered ? (
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    setStatus("all");
-                                    setTaskType("all");
-                                    setExecutor("all");
-                                    setRangeStart(null);
-                                    setRangeEnd(null);
-                                    setKeywordInput("");
-                                    setPage(1);
-                                  }}
-                                >
-                                  清空筛选
-                                </Button>
-                              ) : undefined
-                            }
-                          />
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ) : data.list.map((task, index) => {
-                  const job = task.jobId ? jobById.get(task.jobId) : undefined;
-                  const start = toMs(task.execStartMs);
-                  const end = toMs(task.execEndMs);
-                  const duration = start !== null && end !== null ? end - start : null;
-                  const queued = task.status === TASK_STATUS.running && start === null;
-                  const stale = isStaleTask(task, now);
-
-                  return (
-                    <tr
-                      key={task.id}
-                      tabIndex={0}
-                      aria-label={`查看执行记录 ${task.id} 的详情`}
-                      onClick={() => openDetail(task)}
-                      onKeyDown={(event) => {
-                        // 行内的详情按钮自己会处理键盘，避免 Space/Enter 被行再拦一次
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          openDetail(task);
-                        }
-                      }}
-                      className="cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"
-                    >
-                      <td className="col-seq px-2 py-2.5">{index + 1}</td>
-                      <td className="col-sticky max-w-[240px] px-3 py-2.5">
-                        <div className="truncate text-[12.5px] font-medium text-ink">
-                          {job?.name ??
-                            (task.jobId ? (
-                              <span title={task.jobId}>#{shortId(task.jobId)}</span>
-                            ) : (
-                              "-- 未关联计划"
-                            ))}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-muted">
-                          <span title={task.id}>#{shortId(task.id)}</span>
-                          <span className="text-line-strong">·</span>
-                          <span>{task.taskType === TASK_TYPE.immediate ? "立即" : "计划"}</span>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-2.5">
-                        <StatusBadge task={task} />
-                      </td>
-
-                      <td className="px-3 py-2.5">
-                        <ExecutorChip code={task.executorCode} />
-                        {task.executorInstance && (
-                          <div className="mt-1 max-w-[170px] truncate font-mono text-[10px] text-muted">
-                            {task.executorInstance}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="tnum text-[11.5px] text-ink-soft">
-                          {formatCompact(task.assignMs)}
-                        </div>
-                        <div className="text-[10px] text-muted">
-                          {formatRelative(task.assignMs, now)}
-                        </div>
-                      </td>
-
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="tnum text-[11.5px] text-ink-soft">
-                          {start === null ? "--" : formatCompact(start)}
-                        </div>
-                        {task.scheduledExecStartMs && (
-                          <div className="text-[10px] text-muted">
-                            计划 {formatCompact(task.scheduledExecStartMs)}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-3 py-2.5 text-right">
-                        <span
-                          className={cn(
-                            "tnum font-mono text-[11.5px]",
-                            duration !== null
-                              ? "text-ink"
-                              : stale
-                                ? "text-danger"
-                                : "text-muted",
-                          )}
-                          title={
-                            stale
-                              ? "状态长时间没有推进，执行器可能已经失联，系统会按设定自动回收"
-                              : undefined
-                          }
-                        >
-                          {duration !== null
-                            ? formatDuration(duration)
-                            : queued
-                              ? stale
-                                ? "待执行 · 已超时"
-                                : "待执行"
-                              : start !== null
-                                ? formatDuration(now - start)
-                                : "--"}
-                        </span>
-                      </td>
-
-                      <td className="col-sticky-right w-px whitespace-nowrap px-4 py-2.5 text-right">
-                        <IconButton
-                          label="查看详情"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openDetail(task);
-                          }}
-                        >
-                          <Activity className="size-3.5" />
-                        </IconButton>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-        </div>
-
-        {data && Number(data.total) > 0 && (
-          <div className="shrink-0">
-            <Pagination
-              page={pageNum}
-              size={PAGE_SIZE}
-              total={Number(data.total)}
-              onChange={setPage}
-            />
-          </div>
-        )}
+                <RotateCcw size={15} />
+              </button>
+            </>
+          }
+          pagination={{ current: pageNum, pageSize: PAGE_SIZE, total: Number(data?.total ?? 0), onChange: (next) => setPage(next) }}
+          locale={{
+            emptyText: error ? (
+              <PanelState
+                icon={<CircleSlash className="size-4" />}
+                title="执行记录加载失败"
+                description={error.message}
+                action={
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => refetch()}>重试</Button>
+                    <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>切换到演示数据</Button>
+                  </div>
+                }
+              />
+            ) : (
+              <PanelState
+                icon={<Activity className="size-4" />}
+                title="没有执行记录"
+                description={filtered ? "当前筛选条件下没有匹配的执行记录，换个条件或清空筛选再试。" : "还没有分派过任务。"}
+                action={filtered ? <Button size="sm" onClick={resetFilters}>清空筛选</Button> : undefined}
+              />
+            ),
+          }}
+        />
       </section>
 
       <TaskDetailDrawer
