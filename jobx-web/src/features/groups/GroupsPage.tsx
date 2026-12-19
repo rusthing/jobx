@@ -9,19 +9,15 @@ import {
   PageHeader,
   PanelState,
   SearchInput,
-  Skeleton,
   Textarea,
 } from "@/components/ui/primitives";
 import { useConfirm, useToast, Drawer } from "@/components/ui/overlay";
-import { SortTh, nextSort, type TableSort } from "@/components/ui/table-sort";
-import { TableTools, type TableColumnOption } from "@/components/ui/table-tools";
-import { useColumnResize } from "@/lib/table-resize";
-import { useTablePrefs } from "@/lib/table-prefs";
+import { SpecTable, type SpecColumn, type SpecSort } from "@/components/SpecTable";
 import { useAllGroups, useGroupMutations } from "@/hooks/use-groups";
 import { useAllJobs } from "@/hooks/use-jobs";
 import { setDataMode, type Group } from "@/lib/api";
 import { formatCompact, formatRelative } from "@/lib/time";
-import { cn, shortId } from "@/lib/utils";
+import { shortId } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 
 type Editor = { mode: "new" } | { mode: "edit"; group: Group } | null;
@@ -46,23 +42,12 @@ export function GroupsPage() {
   const [keywordInput, setKeywordInput] = useState("");
   // 即时查询 + 重置：jobx 不再有「查询」按钮，重置把关键字与排序一次清掉
 
-  const [sort, setSort] = useState<TableSort | null>(null);
+  const [sort, setSort] = useState<SpecSort | null>(null);
   const [editor, setEditor] = useState<Editor>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const confirm = useConfirm();
 
-  const { data, isLoading, isFetching, error, refetch } = useAllGroups();
-  const { prefs, hidden, setHidden } = useTablePrefs("groups");
-  // 列宽拖拽：手柄自动挂到表头，宽度按业务列下标存在本地。
-  const tableRef = useColumnResize("groups");
-  const [fullscreen, setFullscreen] = useState(false);
-
-  // 列设置只暴露业务列；colN 是表格里的第 N 个单元格（序号列固定第 1 个）
-  const HIDEABLE_COLUMNS: TableColumnOption[] = [
-    { key: "col3", label: "备注" },
-    { key: "col4", label: "计划数" },
-    { key: "col5", label: "更新时间" },
-  ];
+  const { data, isLoading, error, refetch } = useAllGroups();
   const allJobs = useAllJobs();
   const { create, update, remove } = useGroupMutations();
 
@@ -82,6 +67,83 @@ export function GroupsPage() {
       );
     }
   }, [urlNew, setSearchParams]);
+
+  /** 列声明：排序字段与后端列名一致，序号、密度、列宽、全屏由母版统一提供 */
+  const columns: SpecColumn<Group>[] = [
+    {
+      key: "name",
+      title: "分组",
+      sortField: "name",
+      render: (_value, group) => (
+        <>
+          <button
+            type="button"
+            onClick={() => openEdit(group)}
+            className="flex items-center gap-1.5 text-[13px] font-medium text-ink hover:text-accent"
+          >
+            <FolderOpen className="size-3.5 shrink-0 text-accent/70" />
+            <span className="truncate">{group.name}</span>
+          </button>
+          <div className="mt-0.5 font-mono text-[10px] text-muted/80" title={group.id}>#{shortId(group.id)}</div>
+        </>
+      ),
+    },
+    {
+      key: "remark",
+      title: "备注",
+      render: (_value, group) =>
+        group.remark ? (
+          <span className="line-clamp-2 text-[12px] text-ink-soft">{group.remark}</span>
+        ) : (
+          <span className="text-[11.5px] text-muted/70">--</span>
+        ),
+    },
+    {
+      key: "jobs",
+      title: "计划数",
+      render: (_value, group) => {
+        const count = jobCounts.get(group.id) ?? 0;
+        return count > 0 ? (
+          <button
+            type="button"
+            onClick={() => navigate(`/jobs?group=${group.id}`)}
+            className="tnum rounded-md px-1.5 py-0.5 font-mono text-[12px] text-accent-strong hover:bg-accent-soft"
+            title="在计划列表中查看该分组"
+          >
+            {count}
+          </button>
+        ) : (
+          <span className="tnum font-mono text-[12px] text-muted/70">0</span>
+        );
+      },
+    },
+    {
+      key: "update_ms",
+      title: "更新时间",
+      sortField: "update_ms",
+      render: (_value, group) => (
+        <>
+          <div className="tnum font-mono text-[12px] text-ink">{formatRelative(group.updateMs, now)}</div>
+          <div className="text-[10px] text-muted">{formatCompact(group.updateMs)}</div>
+        </>
+      ),
+    },
+    {
+      key: "ops",
+      title: "操作",
+      width: 96,
+      render: (_value, group) => (
+        <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
+          <IconButton label="编辑" onClick={() => openEdit(group)}>
+            <Pencil className="size-3.5" />
+          </IconButton>
+          <IconButton label="删除" tone="danger" onClick={() => void askDelete(group)}>
+            <Trash2 className="size-3.5" />
+          </IconButton>
+        </div>
+      ),
+    },
+  ];
 
   /* 分组数量少，搜索直接在已拉全量的客户端做，不值得为此走后端分页 */
   const groups = useMemo(() => {
@@ -192,200 +254,73 @@ export function GroupsPage() {
         }
       />
 
-      {/* 列表卡片：工具栏 / 表格体两段，表格体内部滚动 */}
-      <section
-        className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel",
-          fullscreen && "fixed inset-0 z-[70] rounded-none",
-        )}
-      >
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-sunken/40 px-3 py-2.5">
-          <SearchInput
-            value={keywordInput}
-            onChange={setKeywordInput}
-            placeholder="搜索分组名、备注…"
-            ariaLabel="搜索计划分组"
-            size="md"
-            className="min-w-[200px] flex-1"
-          />
-          <button
-            type="button"
-            onClick={resetFilters}
-            aria-label="重置关键字与筛选条件"
-            title="重置关键字与筛选条件"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
-          >
-            <RotateCcw size={15} />
-          </button>
-
-          <div className="ml-auto flex shrink-0 items-center gap-2.5 border-l border-line/70 pl-3">
-            <TableTools
-              columns={HIDEABLE_COLUMNS}
-              hidden={hidden}
-              onHiddenChange={setHidden}
-              onRefresh={() => void refetch()}
-              refreshing={isFetching}
-              fullscreen={fullscreen}
-              onToggleFullscreen={() => setFullscreen((current) => !current)}
-              density={prefs.density}
-            />
-          </div>
-        </div>
-
-        {/* 表头与工具条始终保留；空 / 载 / 错三态只占用表体状态行。 */}
-        <div
-          className="table-head min-h-0 flex-1 overflow-auto"
-          tabIndex={0}
-          role="region"
-          aria-label="计划分组表格，可横向滚动"
-        >
-            <table
-              ref={tableRef}
-                className="w-full min-w-[900px] border-separate border-spacing-0 text-left"
-                data-density={prefs.density}
-                data-hide={hidden.join(" ")}
+      {/* 列表卡片：工具栏与表格都由母版 SpecTable 提供，这里只给数据与列 */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
+        <SpecTable<Group>
+          pageKey="groups"
+          minWidth={900}
+          columns={columns}
+          dataSource={groups}
+          rowKey="id"
+          loading={isLoading}
+          onReload={() => void refetch()}
+          sort={sort}
+          onSortChange={setSort}
+          rowClassName={() => "group transition-colors hover:bg-row-hover"}
+          toolbarLeft={
+            <>
+              <SearchInput
+                value={keywordInput}
+                onChange={setKeywordInput}
+                placeholder="搜索分组名、备注…"
+                ariaLabel="搜索计划分组"
+                size="md"
+                className="min-w-[200px] flex-1"
+              />
+              <button
+                type="button"
+                onClick={resetFilters}
+                aria-label="重置关键字与筛选条件"
+                title="重置关键字与筛选条件"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
               >
-              <thead>
-                <tr className="text-[11px] text-ink-soft">
-                  <th className="col-seq px-2 py-2 font-semibold">序号</th>
-                  <SortTh
-                    className="col-sticky px-4"
-                    label="分组"
-                    field="name"
-                    sort={sort}
-                    onSort={(field) => setSort((current) => nextSort(current, field))}
-                  />
-                  <th className="px-3 py-2 font-semibold">备注</th>
-                  <th className="px-3 py-2 font-semibold">计划数</th>
-                  <SortTh
-                    label="更新时间"
-                    field="update_ms"
-                    sort={sort}
-                    onSort={(field) => setSort((current) => nextSort(current, field))}
-                  />
-                  <th className="col-sticky-right w-px whitespace-nowrap px-4 py-2 font-semibold">
-                    操作
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {error || isLoading || groups.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="border-b border-line px-3 py-2">
-                      <div className="flex min-h-[240px] items-center justify-center">
-                        {error ? (
-                          <PanelState
-                            icon={<CircleSlash className="size-4" />}
-                            title="分组列表加载失败"
-                            description={error.message}
-                            action={
-                              <div className="flex gap-2">
-                                <Button size="sm" onClick={() => refetch()}>重试</Button>
-                                <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>
-                                  切换到演示数据
-                                </Button>
-                              </div>
-                            }
-                          />
-                        ) : isLoading ? (
-                          <div className="w-full space-y-2 p-4">
-                            {Array.from({ length: 4 }).map((_, index) => (
-                              <Skeleton key={index} className="h-12" />
-                            ))}
-                          </div>
-                        ) : (
-                          <PanelState
-                            icon={<Search className="size-4" />}
-                            title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
-                            description={
-                              keywordInput.trim()
-                                ? "换个关键词再试。"
-                                : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
-                            }
-                            action={
-                              keywordInput.trim() ? (
-                                <Button size="sm" onClick={() => setKeywordInput("")}>清空搜索</Button>
-                              ) : (
-                                <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-                                  新建分组
-                                </Button>
-                              )
-                            }
-                          />
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ) : groups.map((group, index) => {
-                  const count = jobCounts.get(group.id) ?? 0;
-                  return (
-                    <tr key={group.id} className="group transition-colors hover:bg-row-hover">
-                      <td className="col-seq px-2 py-2.5">{index + 1}</td>
-                      <td className="col-sticky max-w-[260px] px-4 py-2.5">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(group)}
-                          className="flex items-center gap-1.5 text-[13px] font-medium text-ink hover:text-accent"
-                        >
-                          <FolderOpen className="size-3.5 shrink-0 text-accent/70" />
-                          <span className="truncate">{group.name}</span>
-                        </button>
-                        <div className="mt-0.5 font-mono text-[10px] text-muted/80" title={group.id}>
-                          #{shortId(group.id)}
-                        </div>
-                      </td>
-                      <td className="max-w-[280px] px-3 py-2.5">
-                        {group.remark ? (
-                          <span className="line-clamp-2 text-[12px] text-ink-soft">{group.remark}</span>
-                        ) : (
-                          <span className="text-[11.5px] text-muted/70">--</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        {count > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/jobs?group=${group.id}`)}
-                            className="tnum rounded-md px-1.5 py-0.5 font-mono text-[12px] text-accent-strong hover:bg-accent-soft"
-                            title="在计划列表中查看该分组"
-                          >
-                            {count}
-                          </button>
-                        ) : (
-                          <span className="tnum font-mono text-[12px] text-muted/70">0</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <div className="tnum font-mono text-[12px] text-ink">
-                          {formatRelative(group.updateMs, now)}
-                        </div>
-                        <div className="text-[10px] text-muted">{formatCompact(group.updateMs)}</div>
-                      </td>
-                      <td className="col-sticky-right w-px whitespace-nowrap px-4 py-2.5">
-                        <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
-                          <IconButton label="编辑" onClick={() => openEdit(group)}>
-                            <Pencil className="size-3.5" />
-                          </IconButton>
-                          <IconButton
-                            label="删除"
-                            tone="danger"
-                            onClick={() => void askDelete(group)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-        </div>
-
-        {/* 条数统一放在列表左下角，工具条不再重复显示 */}
-        <div className="flex shrink-0 items-center border-t border-line px-3 py-2 text-[12px] text-muted">
-          <span className="tnum">共 {groups.length} 条</span>
-        </div>
+                <RotateCcw size={15} />
+              </button>
+            </>
+          }
+          locale={{
+            emptyText: error ? (
+              <PanelState
+                icon={<CircleSlash className="size-4" />}
+                title="分组列表加载失败"
+                description={error.message}
+                action={
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => refetch()}>重试</Button>
+                    <Button size="sm" variant="primary" onClick={() => setDataMode("mock")}>切换到演示数据</Button>
+                  </div>
+                }
+              />
+            ) : (
+              <PanelState
+                icon={<Search className="size-4" />}
+                title={keywordInput.trim() ? "没有符合条件的分组" : "还没有分组"}
+                description={
+                  keywordInput.trim()
+                    ? "换个关键词再试。"
+                    : "建几个分组（如「订单与库存」「报表与账单」），再在计划里归组，列表即可按组筛选。"
+                }
+                action={
+                  keywordInput.trim() ? (
+                    <Button size="sm" onClick={() => setKeywordInput("")}>清空搜索</Button>
+                  ) : (
+                    <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>新建分组</Button>
+                  )
+                }
+              />
+            ),
+          }}
+        />
       </section>
 
       <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
