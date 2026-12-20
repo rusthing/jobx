@@ -9,14 +9,14 @@ import {
   SearchInput,
   Switch,
 } from "@/components/ui/primitives";
-import { orderByParam } from "@/components/ui/table-sort";
+import { orderByParam } from "@/lib/table-sort";
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
 import { useTaskDetail, useTasksPage } from "@/hooks/use-tasks";
 import { useAllJobs } from "@/hooks/use-jobs";
-import { useDebounced } from "@/hooks/use-debounce";
+import { useDebounced } from "@/lib/use-debounce";
 import { useNow } from "@/hooks/use-now";
 import { TASK_STATUS, TASK_TYPE, setDataMode, type Task } from "@/lib/api";
 import {

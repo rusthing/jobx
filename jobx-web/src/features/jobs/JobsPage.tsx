@@ -22,7 +22,7 @@ import {
   Switch,
 } from "@/components/ui/primitives";
 import { OptionButtons } from "@/components/ui/OptionButtons";
-import { orderByParam } from "@/components/ui/table-sort";
+import { orderByParam } from "@/lib/table-sort";
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useConfirm, useToast } from "@/components/ui/overlay";
@@ -34,7 +34,7 @@ import {
   useJobsPage,
 } from "@/hooks/use-jobs";
 import { useAllGroups } from "@/hooks/use-groups";
-import { useDebounced } from "@/hooks/use-debounce";
+import { useDebounced } from "@/lib/use-debounce";
 import { useNow } from "@/hooks/use-now";
 import { JOB_TYPE, JOB_TYPE_META, setDataMode, type Job } from "@/lib/api";
 import { formatCompact, formatRelative } from "@/lib/time";
