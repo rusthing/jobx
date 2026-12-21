@@ -19,9 +19,10 @@
 //!
 //! ## 覆盖范围与放置位置
 //!
-//! 框架在合并完业务路由、注册健康检查与 Swagger 之前应用这个钩子，
-//! 因此健康检查（启动自检 / k8s 探针）与 Swagger UI 不会被拦，CORS 预检也在更外层
-//! 短路。jobx 用 `route_layer` 而不是 `layer`：只包已注册路由，未知路径仍是 404。
+//! 框架在合并完业务路由之后、合并契约面（`/{service}/openapi.json` 与 `authn` 模式的
+//! Swagger UI）与健康检查之前应用这个钩子，因此契约面与健康检查都不会被拦，CORS 预检
+//! 也在更外层短路：契约面是产品面，登录要求由网关判，服务侧不认身份。jobx 用
+//! `route_layer` 而不是 `layer`：只包已注册路由，未知路径仍是 404。
 
 use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
