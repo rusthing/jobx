@@ -74,3 +74,5 @@
 {"m":"PUT","p":"/jobx/job","a":"authz","g":"002001001"}
 {"m":"PUT","p":"/jobx/task","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/openapi.json","a":"authn"}
+{"m":"GET","p":"/jobx/swagger-ui","a":"authn"}
+{"m":"GET","p":"/jobx/swagger-ui/{*rest}","a":"authn"}
