@@ -23,8 +23,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       retry: 1,
-      staleTime: 5_000,
-      refetchOnWindowFocus: true,
+      // 与母版 adm-web 一致：10s 内复用缓存，窗口重新聚焦不自动重取（列表页频繁闪烁的来源）
+      staleTime: 10_000,
+      refetchOnWindowFocus: false,
     },
   },
 });

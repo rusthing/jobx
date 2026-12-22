@@ -41,7 +41,8 @@ export interface JobxFederatedProps {
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 5_000, refetchOnWindowFocus: true },
+    // 与独立入口、母版 adm-web 保持同一套默认值
+    queries: { retry: 1, staleTime: 10_000, refetchOnWindowFocus: false },
   },
 });
 
