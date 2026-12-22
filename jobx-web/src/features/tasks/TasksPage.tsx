@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Activity, CircleSlash, RotateCcw } from "lucide-react";
+import { Activity, CircleSlash } from "lucide-react";
 import {
   Button,
   IconButton,
   PageHeader,
   PanelState,
+  ResetFiltersButton,
   SearchInput,
   Switch,
 } from "@/components/ui/primitives";
@@ -313,15 +314,7 @@ export function TasksPage() {
                 size="md"
                 className="min-w-[200px] flex-1"
               />
-              <button
-                type="button"
-                onClick={resetFilters}
-                aria-label="重置关键字与筛选条件"
-                title="重置关键字与筛选条件"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
-              >
-                <RotateCcw size={15} />
-              </button>
+              <ResetFiltersButton onReset={resetFilters} />
             </>
           }
           pagination={{ current: pageNum, pageSize: PAGE_SIZE, total: Number(data?.total ?? 0), onChange: (next) => setPage(next) }}

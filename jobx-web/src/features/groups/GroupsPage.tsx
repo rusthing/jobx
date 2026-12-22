@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CircleSlash, FolderOpen, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { CircleSlash, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   Button,
   Field,
@@ -8,6 +8,7 @@ import {
   Input,
   PageHeader,
   PanelState,
+  ResetFiltersButton,
   SearchInput,
   Textarea,
 } from "@/components/ui/primitives";
@@ -277,15 +278,7 @@ export function GroupsPage() {
                 size="md"
                 className="min-w-[200px] flex-1"
               />
-              <button
-                type="button"
-                onClick={resetFilters}
-                aria-label="重置关键字与筛选条件"
-                title="重置关键字与筛选条件"
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-sunken hover:text-ink"
-              >
-                <RotateCcw size={15} />
-              </button>
+              <ResetFiltersButton onReset={resetFilters} />
             </>
           }
           locale={{
