@@ -394,20 +394,20 @@ function JobFormDrawerImpl({
                 extra={
                   <span className="flex items-center gap-1.5">
                     <Wand2 className="size-3 text-muted" />
-                    <select
+                    <Select
                       value=""
                       onChange={(event) => {
                         if (event.target.value) set("cron", event.target.value);
                       }}
-                      className="h-6 rounded border border-line bg-surface px-1 text-[11px] text-ink-soft focus:outline-none"
+                      placeholder="插入模板…"
+                      className="h-6 w-auto text-[11px]"
                     >
-                      <option value="">插入模板…</option>
                       {CRON_PRESETS.map((preset) => (
                         <option key={preset.expression} value={preset.expression}>
                           {preset.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </span>
                 }
               >
