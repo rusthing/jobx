@@ -10,7 +10,7 @@ import {
   Timer,
   Zap,
 } from "lucide-react";
-import { Badge, Button, IconButton, PageHeader, Panel, PanelHeader, PanelState, Skeleton, StatCard } from "@/components/ui/primitives";
+import { Badge, Button, IconButton, PageHeader, Panel, PanelHeader, PanelState, Skeleton, StatCard, StatCardRow } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/overlay";
 import { useOverview } from "@/hooks/use-overview";
 import { useJobMutations } from "@/hooks/use-jobs";
@@ -173,7 +173,7 @@ export function OverviewPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCardRow storageKey="jobx-overview" title="调度概览" cols="sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="启用的任务计划"
           value={data.jobs.enabled}
@@ -245,7 +245,7 @@ export function OverviewPage() {
             </span>
           }
         />
-      </div>
+      </StatCardRow>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-12">
         <Panel className="lg:col-span-8">

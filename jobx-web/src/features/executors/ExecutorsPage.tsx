@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Boxes, CircleSlash, Cpu, Gauge, Timer, Zap } from "lucide-react";
-import { Badge, Button, PageHeader, Panel, PanelState, Skeleton, StatCard } from "@/components/ui/primitives";
+import { Badge, Button, PageHeader, Panel, PanelState, Skeleton, StatCard, StatCardRow } from "@/components/ui/primitives";
 import { ActivityStrip } from "@/components/charts";
 import { useOverview } from "@/hooks/use-overview";
 import { useNow } from "@/hooks/use-now";
@@ -74,7 +74,7 @@ export function ExecutorsPage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <StatCardRow storageKey="jobx-executors" title="执行器概览" cols="sm:grid-cols-3">
         <StatCard
           label="执行器族群"
           value={executors.length}
@@ -97,7 +97,7 @@ export function ExecutorsPage() {
           icon={<Gauge className="size-3.5" />}
           footer={`成功 ${data.tasks.success} · 失败 ${data.tasks.failed} 条`}
         />
-      </div>
+      </StatCardRow>
 
       {executors.length === 0 ? (
         <Panel className="mt-3">
