@@ -230,7 +230,6 @@ export function TasksPage() {
   );
 
   const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, { poll: auto });
-  const total = Number(data?.total ?? 0);
   const pageNum = Number(data?.pageNum ?? page);
 
   // 自动刷新会把「最后一页的最后几条」刷走，页码可能越界；夹回有效范围避免空白页
@@ -253,8 +252,7 @@ export function TasksPage() {
         title="执行记录"
         subtitle={
           <>
-            每条 task 对应一次真实执行 · 共{" "}
-            <span className="tnum font-mono text-ink-soft">{total}</span> 条记录
+            每条 task 对应一次真实执行
             {auto && (
               <span className="ml-2 inline-flex items-center gap-1.5 text-[11.5px] text-muted">
                 <span className="relative flex size-1.5">
