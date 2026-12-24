@@ -20,6 +20,7 @@ import { setDataMode, type Group } from "@/lib/api";
 import { formatCompact, formatRelative } from "@/lib/time";
 import { shortId } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
+import { sortRows } from "@/lib/table-sort";
 
 type Editor = { mode: "new" } | { mode: "edit"; group: Group } | null;
 
@@ -43,7 +44,7 @@ export function GroupsPage() {
   const [keywordInput, setKeywordInput] = useState("");
   // 即时查询 + 重置：jobx 不再有「查询」按钮，重置把关键字与排序一次清掉
 
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
   const [editor, setEditor] = useState<Editor>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const confirm = useConfirm();
@@ -149,21 +150,19 @@ export function GroupsPage() {
   /* 分组数量少，搜索直接在已拉全量的客户端做，不值得为此走后端分页 */
   const groups = useMemo(() => {
     const needle = keywordInput.trim().toLowerCase();
-    const sorted = [...(data ?? [])];
-    // 分组是客户端全量列表，排序也在客户端做；默认按名称，与原先口径一致
-    const field = sort?.field ?? "name";
-    const sign = sort?.dir === "desc" ? -1 : 1;
-    sorted.sort((a, b) => {
-      if (field === "update_ms") return (Number(a.updateMs) - Number(b.updateMs)) * sign;
-      return a.name.localeCompare(b.name, "zh-Hans-CN") * sign;
-    });
+    // 分组是客户端全量列表，排序也在客户端做；未点表头时默认按名称，与原先口径一致
+    const sorted = sortRows(
+      data ?? [],
+      sorts.length > 0 ? sorts : [{ field: "name", dir: "asc" }],
+      (field, row) => (field === "update_ms" ? Number(row.updateMs) : row.name),
+    );
     if (!needle) return sorted;
     return sorted.filter(
       (group) =>
         group.name.toLowerCase().includes(needle) ||
         (group.remark ?? "").toLowerCase().includes(needle),
     );
-  }, [data, keywordInput, sort]);
+  }, [data, keywordInput, sorts]);
 
   /*
    * 计划数不冗余到分组上，浏览器侧按全量计划聚合：分组改名数字照旧准确，
@@ -179,7 +178,7 @@ export function GroupsPage() {
 
   const resetFilters = () => {
     setKeywordInput("");
-    setSort(null);
+    setSorts([]);
   };
 
   const openNew = () => {
@@ -265,8 +264,8 @@ export function GroupsPage() {
           rowKey="id"
           loading={isLoading}
           onReload={() => void refetch()}
-          sort={sort}
-          onSortChange={setSort}
+          sorts={sorts}
+          onSortsChange={(next) => { setSorts(next); }}
           rowClassName={() => "group transition-colors hover:bg-row-hover"}
           toolbarLeft={
             <>

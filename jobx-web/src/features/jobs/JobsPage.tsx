@@ -72,7 +72,7 @@ export function JobsPage() {
   const [range, setRange] = useState<TimeRange>("all");
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
 
   const changeRange = (next: TimeRange) => {
     setRange(next);
@@ -232,9 +232,9 @@ export function JobsPage() {
       createdAfterMs: rangeStart ? String(rangeStart) : undefined,
       page,
       size: PAGE_SIZE,
-      orderBy: orderByParam(sort, "update_ms:desc"),
+      orderBy: orderByParam(sorts, "update_ms:desc"),
     }),
-    [columns, colFilters, keyword, rangeStart, page, sort],
+    [columns, colFilters, keyword, rangeStart, page, sorts],
   );
 
   const { data, isLoading, error, refetch } = useJobsPage(query);
@@ -245,7 +245,7 @@ export function JobsPage() {
     setColFilters({});
     setRange("all");
     setRangeStart(null);
-    setSort(null);
+    setSorts([]);
     resetPage();
   };
 
@@ -423,8 +423,8 @@ export function JobsPage() {
           rowKey="id"
           loading={isLoading}
           onReload={() => void refetch()}
-          sort={sort}
-          onSortChange={(next) => { setPage(1); setSort(next); }}
+          sorts={sorts}
+          onSortsChange={(next) => { setPage(1); setSorts(next); }}
           columnFilters={colFilters}
           onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
           rowClassName={(job) => cn("group transition-colors hover:bg-row-hover", !job.enabled && "opacity-[0.72]")}

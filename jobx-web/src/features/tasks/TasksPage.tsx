@@ -50,13 +50,13 @@ export function TasksPage() {
   const [page, setPage] = useState(1);
   const [auto, setAuto] = useState(true);
   const [selected, setSelected] = useState<Task | null>(null);
-  const [sort, setSort] = useState<SpecSort | null>(null);
+  const [sorts, setSorts] = useState<SpecSort[]>([]);
 
   // 重置：条件、时间窗口、排序一次清掉，页码回到第 1 页（「查询」在 jobx 是即时查询，故只留重置）
   const resetFilters = () => {
     setKeywordInput("");
     setColFilters({});
-    setSort(null);
+    setSorts([]);
     setPage(1);
   };
 
@@ -224,9 +224,9 @@ export function TasksPage() {
       ...specColumnFilterParams(columns, colFilters),
       page,
       size: PAGE_SIZE,
-      orderBy: orderByParam(sort, "assign_ms:desc"),
+      orderBy: orderByParam(sorts, "assign_ms:desc"),
     }),
-    [columns, colFilters, keyword, page, sort],
+    [columns, colFilters, keyword, page, sorts],
   );
 
   const { data, isLoading, error, refetch, dataUpdatedAt } = useTasksPage(query, { poll: auto });
@@ -296,8 +296,8 @@ export function TasksPage() {
           rowKey="id"
           loading={isLoading}
           onReload={() => void refetch()}
-          sort={sort}
-          onSortChange={(next) => { setPage(1); setSort(next); }}
+          sorts={sorts}
+          onSortsChange={(next) => { setPage(1); setSorts(next); }}
           columnFilters={colFilters}
           onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
           rowClassName={() => "cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"}
