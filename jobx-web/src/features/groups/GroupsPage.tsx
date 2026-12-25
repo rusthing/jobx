@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { keywordMatcher } from "@/lib/keyword";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleSlash, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
@@ -149,19 +150,15 @@ export function GroupsPage() {
 
   /* 分组数量少，搜索直接在已拉全量的客户端做，不值得为此走后端分页 */
   const groups = useMemo(() => {
-    const needle = keywordInput.trim().toLowerCase();
     // 分组是客户端全量列表，排序也在客户端做；未点表头时默认按名称，与原先口径一致
     const sorted = sortRows(
       data ?? [],
       sorts.length > 0 ? sorts : [{ field: "name", dir: "asc" }],
       (field, row) => (field === "update_ms" ? Number(row.updateMs) : row.name),
     );
-    if (!needle) return sorted;
-    return sorted.filter(
-      (group) =>
-        group.name.toLowerCase().includes(needle) ||
-        (group.remark ?? "").toLowerCase().includes(needle),
-    );
+    // 与后端关键字同口径：空白分隔多关键字 AND、不区分大小写
+    const matches = keywordMatcher(keywordInput);
+    return sorted.filter((group) => matches(`${group.name}\n${group.remark ?? ""}`));
   }, [data, keywordInput, sorts]);
 
   /*
