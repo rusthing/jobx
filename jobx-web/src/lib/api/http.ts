@@ -5,6 +5,7 @@
  */
 
 import { authHeaders, handleUnauthorized, readSession } from "../auth-core";
+import { rememberListResponse } from "../list-meta";
 
 export interface Ro<T> {
   result: 1 | -1 | -2 | -3;
@@ -117,9 +118,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const timeout = AbortSignal.timeout(timeoutMs);
   const composed = signal ? AbortSignal.any([signal, timeout]) : timeout;
 
+  const requestUrl = buildUrl(path, query);
   let response: Response;
   try {
-    response = await fetch(buildUrl(path, query), {
+    response = await fetch(requestUrl, {
       method,
       signal: composed,
       // 认证走 adm 下发的 HttpOnly Cookie，浏览器只在带凭据时才会自动附带
@@ -183,5 +185,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     );
   }
 
+  if (method === "GET") rememberListResponse(payload.extra, requestUrl);
   return payload.extra as T;
 }
