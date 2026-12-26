@@ -24,6 +24,9 @@ import {
 import { OptionButtons } from "@/components/ui/OptionButtons";
 import { orderByParam } from "@/lib/table-sort";
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import { columnValuesLoader } from "@/lib/crud-api";
+
+const loadColumnValues = columnValuesLoader("/jobx/job");
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
@@ -143,14 +146,14 @@ export function JobsPage() {
         ) : (
           <span className="text-[11.5px] text-muted/70">未分组</span>
         ),
-      filter: { field: "group_id", type: "id", options: groups.map((item) => ({ value: item.id, label: item.name })) },
+      filter: { field: "group_id", type: "id", options: groups.map((item) => ({ value: item.id, label: item.name })), dbValues: true },
     },
     {
       key: "executor_code",
       title: "执行器",
       sortField: "executor_code",
       render: (_value, job) => <ExecutorChip code={job.executorCode} />,
-      filter: { field: "executor_code", type: "code", options: executors.map((code) => ({ value: code, label: code })) },
+      filter: { field: "executor_code", type: "code", options: executors.map((code) => ({ value: code, label: code })), dbValues: true },
     },
     {
       key: "job_type",
@@ -427,6 +430,7 @@ export function JobsPage() {
           onSortsChange={(next) => { setPage(1); setSorts(next); }}
           columnFilters={colFilters}
           onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
+          loadColumnValues={loadColumnValues}
           rowClassName={(job) => cn("group transition-colors hover:bg-row-hover", !job.enabled && "opacity-[0.72]")}
           toolbarLeft={
             <>

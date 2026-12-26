@@ -17,6 +17,7 @@ pub struct JobxTaskDto {
     pub scheduled_exec_start_ms: Option<u64>,
     /// 执行器编码
     /// @len 1..=50
+    /// @values
     pub executor_code: String,
     /// 执行器实例
     /// @len 0..=100

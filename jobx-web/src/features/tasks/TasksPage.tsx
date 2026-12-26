@@ -12,6 +12,9 @@ import {
 } from "@/components/ui/primitives";
 import { orderByParam } from "@/lib/table-sort";
 import { SpecTable, specColumnFilterParams, type SpecColumn, type SpecSort } from "@/components/SpecTable";
+import { columnValuesLoader } from "@/lib/crud-api";
+
+const loadColumnValues = columnValuesLoader("/jobx/task");
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
 import { useToast } from "@/components/ui/overlay";
 import { StatusBadge, ExecutorChip } from "@/components/domain";
@@ -141,7 +144,7 @@ export function TasksPage() {
           )}
         </>
       ),
-      filter: { field: "executor_code", type: "code", options: executors.map((code) => ({ value: code, label: code })) },
+      filter: { field: "executor_code", type: "code", options: executors.map((code) => ({ value: code, label: code })), dbValues: true },
     },
     {
       key: "assign_ms",
@@ -300,6 +303,7 @@ export function TasksPage() {
           onSortsChange={(next) => { setPage(1); setSorts(next); }}
           columnFilters={colFilters}
           onColumnFiltersChange={(next) => { setPage(1); setColFilters(next); }}
+          loadColumnValues={loadColumnValues}
           rowClassName={() => "cursor-pointer transition-colors duration-150 hover:bg-row-hover focus-visible:bg-row-hover"}
           onRow={(task) => ({ onClick: () => openDetail(task) })}
           toolbarLeft={

@@ -7,6 +7,7 @@ pub struct JobxJobDto {
     /// 执行器编码
     /// 发布任务消息时的key将以此编码结尾，只有相同编码的执行器才订阅此key
     /// @len 1..=50
+    /// @values
     pub executor_code: String,
     /// 名称
     /// @len 1..=50
@@ -15,6 +16,7 @@ pub struct JobxJobDto {
     ///
     /// 为空表示未分组。分组只描述「这批计划归谁管」，不参与调度计算，
     /// 改分组不会动 `next_assign_ms`。
+    /// @values
     pub group_id: Option<u64>,
     /// 参数
     /// @len 0..=800
