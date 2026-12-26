@@ -18,6 +18,7 @@
 {"m":"GET","p":"/jobx/group/search/list","a":"authz","g":"002001003"}
 {"m":"GET","p":"/jobx/group/search/list-ex","a":"authz","g":"002001003"}
 {"m":"GET","p":"/jobx/group/search/page","a":"authz","g":"002001003"}
+{"m":"GET","p":"/jobx/group/search/values","a":"authz","g":"002001003"}
 {"m":"GET","p":"/jobx/group/search/page-ex","a":"authz","g":"002001003"}
 {"m":"GET","p":"/jobx/group/search/{id}","a":"authz","g":"002001003"}
 {"m":"GET","p":"/jobx/group/{id}","a":"authz","g":"002001003"}
@@ -35,6 +36,7 @@
 {"m":"GET","p":"/jobx/job/search/list","a":"authz","g":"002001001"}
 {"m":"GET","p":"/jobx/job/search/list-ex","a":"authz","g":"002001001"}
 {"m":"GET","p":"/jobx/job/search/page","a":"authz","g":"002001001"}
+{"m":"GET","p":"/jobx/job/search/values","a":"authz","g":"002001001"}
 {"m":"GET","p":"/jobx/job/search/page-ex","a":"authz","g":"002001001"}
 {"m":"GET","p":"/jobx/job/search/{id}","a":"authz","g":"002001001"}
 {"m":"GET","p":"/jobx/job/{id}","a":"authz","g":"002001001"}
@@ -53,6 +55,7 @@
 {"m":"GET","p":"/jobx/task/search/list","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/task/search/list-ex","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/task/search/page","a":"authz","g":"002001002"}
+{"m":"GET","p":"/jobx/task/search/values","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/task/search/page-ex","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/task/search/{id}","a":"authz","g":"002001002"}
 {"m":"GET","p":"/jobx/task/{id}","a":"authz","g":"002001002"}
