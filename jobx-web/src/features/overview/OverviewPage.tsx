@@ -173,7 +173,7 @@ export function OverviewPage() {
         }
       />
 
-      <StatCardRow storageKey="jobx-overview" title="调度概览" cols="sm:grid-cols-2 xl:grid-cols-4">
+      <StatCardRow storageKey="jobx-overview" title="调度概览">
         <StatCard
           label="启用的任务计划"
           value={data.jobs.enabled}

@@ -74,7 +74,7 @@ export function ExecutorsPage() {
         }
       />
 
-      <StatCardRow storageKey="jobx-executors" title="执行器概览" cols="sm:grid-cols-3">
+      <StatCardRow storageKey="jobx-executors" title="执行器概览">
         <StatCard
           label="执行器族群"
           value={executors.length}
