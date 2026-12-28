@@ -120,7 +120,7 @@ export function OverviewPage() {
     return (
       <>
         <PageHeader title="调度总览" subtitle="任务计划、执行记录与执行器的运行情况。" />
-        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(210px,1fr))]">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
           {[0, 1, 2, 3].map((index) => (
             <Skeleton key={index} className="h-[104px] rounded-[14px]" />
           ))}
