@@ -43,6 +43,7 @@ import { JOB_TYPE, JOB_TYPE_META, setDataMode, type Job } from "@/lib/api";
 import { formatCompact, formatRelative } from "@/lib/time";
 import { cn, shortId } from "@/lib/utils";
 import { JobFormDrawer } from "./JobFormDrawer";
+import { listImportConfig } from "@/lib/list-import";
 
 type Editor = { mode: "new" } | { mode: "edit"; job: Job } | null;
 type TimeRange = "all" | "24h" | "7d" | "30d";
@@ -55,6 +56,28 @@ const TIME_RANGES: Array<{ value: TimeRange; label: string; ms?: number }> = [
   { value: "7d", label: "7 天内", ms: 7 * 24 * 3_600_000 },
   { value: "30d", label: "30 天内", ms: 30 * 24 * 3_600_000 },
 ];
+
+/** 列表导入：经 adm 代理走 IEH，逐行调用 `POST /jobx/job`。 */
+const importConfig = listImportConfig({
+  prefix: "/jobx/job",
+  title: "任务计划",
+  columns: [
+    { label: "执行器编码", field: "executorCode", required: true },
+    { label: "名称", field: "name", required: true },
+    { label: "任务分组ID", field: "groupId" },
+    { label: "参数", field: "params" },
+    { label: "计划类型", field: "jobType", kind: 1, required: true },
+    { label: "cron表达式", field: "cron" },
+    { label: "固定间隔（毫秒）", field: "intervalDuration", kind: 1 },
+    { label: "有效开始时间戳", field: "validBeginMs" },
+    { label: "有效结束时间戳", field: "validEndMs" },
+    { label: "分派提前毫秒数", field: "assignLeadMs", kind: 1 },
+    { label: "Stream长度上限", field: "streamMaxLen", kind: 1 },
+    { label: "任务保留时长（毫秒）", field: "taskExpireDuration", kind: 1 },
+    { label: "备注", field: "remark" },
+    { label: "启用", field: "enabled", kind: 3 },
+  ],
+});
 
 export function JobsPage() {
   const toast = useToast();
@@ -420,6 +443,7 @@ export function JobsPage() {
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
         <SpecTable<Job>
           pageKey="jobs"
+          importConfig={importConfig}
           minWidth={1200}
           columns={columns}
           dataSource={data?.list ?? []}

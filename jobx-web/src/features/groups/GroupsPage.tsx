@@ -22,6 +22,7 @@ import { formatCompact, formatRelative } from "@/lib/time";
 import { shortId } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 import { sortRows } from "@/lib/table-sort";
+import { listImportConfig } from "@/lib/list-import";
 
 type Editor = { mode: "new" } | { mode: "edit"; group: Group } | null;
 
@@ -35,6 +36,16 @@ const EMPTY_FORM: FormState = { name: "", remark: "" };
 function formOf(group: Group): FormState {
   return { name: group.name, remark: group.remark ?? "" };
 }
+
+/** 列表导入：经 adm 代理走 IEH，逐行调用 `POST /jobx/group`。 */
+const importConfig = listImportConfig({
+  prefix: "/jobx/group",
+  title: "任务分组",
+  columns: [
+    { label: "名称", field: "name", required: true },
+    { label: "备注", field: "remark" },
+  ],
+});
 
 export function GroupsPage() {
   const toast = useToast();
@@ -255,6 +266,7 @@ export function GroupsPage() {
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
         <SpecTable<Group>
           pageKey="groups"
+          importConfig={importConfig}
           minWidth={900}
           columns={columns}
           dataSource={groups}
