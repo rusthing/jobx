@@ -6,9 +6,9 @@ mod jobx_task_router;
 mod route_template_tests {
     use std::collections::BTreeSet;
 
-    /// crud 宏生成的 24 条路由（含 `/count`），三条资源各一份，另加 3 条自定义路由，
-    /// jobx 合计 75 条。清单必须与 `.route(...)` 同源，不能手工维护。
-    const CRUD_ROUTES: [(&str, &str); 24] = [
+    /// crud 宏生成的 25 条路由（含 `/count` 与 `/search/values`），三条资源各一份，
+    /// 另加 3 条自定义路由，jobx 合计 78 条。清单必须与 `.route(...)` 同源，不能手工维护。
+    const CRUD_ROUTES: [(&str, &str); 25] = [
         ("", "POST"),
         ("", "PUT"),
         ("", "GET"),
@@ -33,6 +33,8 @@ mod route_template_tests {
         ("/search/list-ex", "GET"),
         ("/search/page", "GET"),
         ("/search/page-ex", "GET"),
+        // 框架新增的 Bean Searcher 兼容「取值列表」接口，漏登记会让本用例永远红
+        ("/search/values", "GET"),
     ];
 
     const CUSTOM_ROUTES: [(&str, &str); 3] = [
@@ -42,7 +44,7 @@ mod route_template_tests {
     ];
 
     #[test]
-    fn route_templates_are_exactly_the_registered_75() {
+    fn route_templates_are_exactly_the_registered_78() {
         let mut expected = BTreeSet::new();
         for prefix in ["/jobx/job", "/jobx/task", "/jobx/group"] {
             for (suffix, method) in CRUD_ROUTES {
@@ -58,7 +60,7 @@ mod route_template_tests {
             .map(|spec| (spec.method.to_string(), spec.template.to_string()))
             .collect();
 
-        assert_eq!(expected.len(), 75, "预期路由数应为 75");
+        assert_eq!(expected.len(), 78, "预期路由数应为 78");
         assert_eq!(actual, expected, "宏生成的路由模板清单与真实注册不一致");
     }
 }
