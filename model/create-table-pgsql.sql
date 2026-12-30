@@ -184,7 +184,8 @@ comment on column jobx_task.status is
 @enum TaskStatus default=Running
   0=Running  运行中
   1=Success  成功
-  2=Failed   失败';
+  2=Failed   失败
+  3=Skipped  跳过';
 
 comment on column jobx_task.assign_ms is
 '分派时间戳';

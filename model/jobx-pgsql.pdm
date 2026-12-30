@@ -5181,7 +5181,8 @@ DAT 1788921306</a:History>
 @enum TaskStatus default=Running
   0=Running  运行中
   1=Success  成功
-  2=Failed   失败</a:Comment>
+  2=Failed   失败
+  3=Skipped  跳过</a:Comment>
 <a:History>ORG {334A181F-A7E5-450E-9DE1-07B49503E48A}
 DAT 1788921306</a:History>
 <a:DefaultValue>0</a:DefaultValue>

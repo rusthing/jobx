@@ -2054,7 +2054,8 @@ DESTINATION 0 新宋体,8,N</a:FontList>
 @enum TaskStatus default=Running
   0=Running  运行中
   1=Success  成功
-  2=Failed   失败</a:Comment>
+  2=Failed   失败
+  3=Skipped  跳过</a:Comment>
 <a:DefaultValue>0</a:DefaultValue>
 <a:DataType>BT</a:DataType>
 <a:LogicalAttribute.Mandatory>1</a:LogicalAttribute.Mandatory>
