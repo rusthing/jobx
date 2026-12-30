@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import {
   CircleSlash,
   Folder,
-  FolderCog,
   Pencil,
   Play,
   Plus,
@@ -28,7 +27,7 @@ import { columnValuesLoader } from "@/lib/crud-api";
 
 const loadColumnValues = columnValuesLoader("/jobx/job");
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
-import { Drawer, useConfirm, useToast } from "@/components/ui/overlay";
+import { useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
 import {
   useAllJobs,
@@ -44,7 +43,8 @@ import { formatCompact, formatRelative } from "@/lib/time";
 import { cn, shortId } from "@/lib/utils";
 import { JobFormDrawer } from "./JobFormDrawer";
 import { listImportConfig } from "@/lib/list-import";
-import { GroupsManager } from "@/features/groups/GroupsManager";
+import { GroupsPanel, type GroupSelection } from "@/features/groups/GroupsPanel";
+import { SplitPane } from "@/components/ui/split-pane";
 
 type Editor = { mode: "new" } | { mode: "edit"; job: Job } | null;
 type TimeRange = "all" | "24h" | "7d" | "30d";
@@ -109,7 +109,6 @@ export function JobsPage() {
   };
 
   const [editor, setEditor] = useState<Editor>(null);
-  const [groupsOpen, setGroupsOpen] = useState(false);
   const confirm = useConfirm();
 
   const allJobs = useAllJobs();
@@ -130,6 +129,26 @@ export function JobsPage() {
     () => new Map(groups.map((item) => [item.id, item.name])),
     [groups],
   );
+
+  /** 左侧分组选中项直接从表头列筛选派生，两处永远同一口径。 */
+  const selectedGroup = useMemo<GroupSelection>(() => {
+    const filter = colFilters.group_id;
+    if (!filter) return "all";
+    if (filter.kind === "empty" && filter.mode === "blank") return "__ungrouped";
+    if (filter.kind === "enum" && filter.values.length === 1) return filter.values[0];
+    return "all";
+  }, [colFilters.group_id]);
+
+  const selectGroup = (key: GroupSelection) => {
+    setPage(1);
+    setColFilters((prev) => {
+      const next = { ...prev };
+      if (key === "all") delete next.group_id;
+      else if (key === "__ungrouped") next.group_id = { kind: "empty", mode: "blank" };
+      else next.group_id = { kind: "enum", values: [key] };
+      return next;
+    });
+  };
 
   /** 列声明：状态 / 类型 / 执行器 / 分组都在表头筛，工具条只留关键字与时间范围 */
   const columns: SpecColumn<Job>[] = [
@@ -289,8 +308,7 @@ export function JobsPage() {
     const executorParam = searchParams.get("executor");
     const groupParam = searchParams.get("group");
     const isNew = searchParams.get("new") === "1";
-    const openGroups = searchParams.get("groups") === "1";
-    if (!executorParam && !groupParam && !isNew && !openGroups) return;
+    if (!executorParam && !groupParam && !isNew) return;
 
     if (executorParam) {
       setColFilters((prev) => ({ ...prev, executor_code: { kind: "enum", values: [executorParam] } }));
@@ -301,7 +319,6 @@ export function JobsPage() {
       setPage(1);
     }
     if (isNew) setEditor({ mode: "new" });
-    if (openGroups) setGroupsOpen(true);
 
     setSearchParams(
       (prev) => {
@@ -309,7 +326,6 @@ export function JobsPage() {
         next.delete("executor");
         next.delete("group");
         next.delete("new");
-        next.delete("groups");
         return next;
       },
       { replace: true },
@@ -424,7 +440,7 @@ export function JobsPage() {
   }, [isEditMode]);
 
   return (
-    // 满高列：PageHeader 自然高，列表卡片吃满剩余高度（adm-web 列表页高度链）
+    // 满高列：PageHeader 自然高，左右分栏吃满剩余高度
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="任务计划"
@@ -444,6 +460,17 @@ export function JobsPage() {
         }
       />
 
+      <SplitPane
+        direction="horizontal"
+        storageKey="jobx-jobs-split-h"
+        initial={280}
+        min={220}
+        max={420}
+        label="调整计划分组与任务计划的宽度"
+        className="min-h-0 flex-1"
+        first={<GroupsPanel selected={selectedGroup} onSelect={selectGroup} />}
+        second={
+          <div className="flex min-h-0 flex-1 flex-col">
       {/* 列表卡片：工具栏 / 表格体 / 分页三段，只有表格体内部滚动 */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
         <SpecTable<Job>
@@ -477,15 +504,6 @@ export function JobsPage() {
                 onChange={changeRange}
                 options={TIME_RANGES.map((item) => ({ value: item.value, label: item.label }))}
               />
-              <button
-                type="button"
-                onClick={() => setGroupsOpen(true)}
-                title="管理分组：新建、改名、删除"
-                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-ink"
-              >
-                <FolderCog className="size-3" />
-                管理分组
-              </button>
               <ResetFiltersButton onReset={resetFilters} />
             </>
           }
@@ -531,16 +549,9 @@ export function JobsPage() {
         </Badge>
         由调度器按 cron / 间隔与有效窗口计算；停用或手动分派的计划该字段为空。
       </p>
-
-      <Drawer
-        open={groupsOpen}
-        onClose={() => setGroupsOpen(false)}
-        title="计划分组"
-        description="只是归类维度，不参与调度计算 · 改名即时生效"
-        width="w-full max-w-[960px]"
-      >
-        <GroupsManager />
-      </Drawer>
+          </div>
+        }
+      />
 
       <JobFormDrawer
         open={editor !== null}

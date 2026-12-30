@@ -38,7 +38,7 @@ PROXY 目标不同时：VITE_PROXY_TARGET=http://10.0.0.7:9001 pnpm dev
 | `VITE_AUTH_BASE` | 认证接口前缀；`.env.development` / `.env.production` 均为 `/adm-rs-svr`。开发期 Vite 反代到 `VITE_ADM_PROXY_TARGET`（默认 `127.0.0.1:9007`）并剥掉前缀 |
 | `VITE_AUTH_MODE=disabled` | 开发免登录：不弹登录页，`X-User-Id` 固定为 `0`，权限仍从 `/adm/auth/me` 拉 |
 
-- 菜单**不再是前端写死的路由表**：`App.tsx` 按 `/adm/auth/me` 下发的 `menus` 生成侧边栏与路由，页面组件在 `pages/registry.ts` 里按菜单的 `component` 字段登记；菜单的增删改、排序、图标都在 adm 的菜单管理里做。种子数据见 `jobx/data/menu.jsonl`（4 个扁平菜单：overview / jobs / tasks / executors；计划分组在任务计划页「管理分组」抽屉内维护）。
+- 菜单**不再是前端写死的路由表**：`App.tsx` 按 `/adm/auth/me` 下发的 `menus` 生成侧边栏与路由，页面组件在 `pages/registry.ts` 里按菜单的 `component` 字段登记；菜单的增删改、排序、图标都在 adm 的菜单管理里做。种子数据见 `jobx/data/menu.jsonl`（4 个扁平菜单：overview / jobs / tasks / executors；计划分组在任务计划页左侧分组栏内维护）。
 - 页面级权限走 `pages/registry.ts` 的 `PAGE_PERMS`：任务计划 `GET:/jobx/job`、执行记录 `GET:/jobx/task`，按 URN 前缀匹配；没有权限时渲染「没有访问权限」而不是白屏。路由 URN 见 `jobx/data/route.jsonl`。
 - **兜底**：只有「演示数据模式 + adm-svr 不可达」同时成立时，才退回内置菜单（`components/layout/builtin-menus.ts`，与种子数据一致）并给这几页的演示权限，顶栏会出现黄色提示条说明菜单不是后端下发的；live 模式与生产一律以 adm 下发为准，不回退。
 - `authz` 缓存 key 与 adm-web 共用（`adm.auth.authz`），同一浏览器登录另一应用后刷新即可拿到新菜单。
