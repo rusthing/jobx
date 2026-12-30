@@ -236,7 +236,8 @@ export function JobsPage() {
     {
       key: "enabled",
       title: "状态",
-      width: 92,
+      fixed: "right",
+      toggle: {},
       render: (_value, job) => (
         <Switch
           size="sm"
@@ -253,7 +254,7 @@ export function JobsPage() {
     {
       key: "ops",
       title: "操作",
-      width: 132,
+      fixed: "right",
       render: (_value, job) => (
         <div className="flex items-center justify-end gap-0.5 opacity-70 transition-opacity group-hover:opacity-100">
           <IconButton label="立即触发" disabled={!job.enabled || trigger.isPending} onClick={() => handleTrigger(job)}>
