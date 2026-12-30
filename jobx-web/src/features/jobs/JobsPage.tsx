@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   CircleSlash,
   Folder,
@@ -28,7 +28,7 @@ import { columnValuesLoader } from "@/lib/crud-api";
 
 const loadColumnValues = columnValuesLoader("/jobx/job");
 import type { ColumnFilterValues } from "@/components/crud/column-filter";
-import { useConfirm, useToast } from "@/components/ui/overlay";
+import { Drawer, useConfirm, useToast } from "@/components/ui/overlay";
 import { ExecutorChip, HighFreqBadge, JobTypeBadge, ScheduleText } from "@/components/domain";
 import {
   useAllJobs,
@@ -44,6 +44,7 @@ import { formatCompact, formatRelative } from "@/lib/time";
 import { cn, shortId } from "@/lib/utils";
 import { JobFormDrawer } from "./JobFormDrawer";
 import { listImportConfig } from "@/lib/list-import";
+import { GroupsManager } from "@/features/groups/GroupsManager";
 
 type Editor = { mode: "new" } | { mode: "edit"; job: Job } | null;
 type TimeRange = "all" | "24h" | "7d" | "30d";
@@ -108,6 +109,7 @@ export function JobsPage() {
   };
 
   const [editor, setEditor] = useState<Editor>(null);
+  const [groupsOpen, setGroupsOpen] = useState(false);
   const confirm = useConfirm();
 
   const allJobs = useAllJobs();
@@ -287,7 +289,8 @@ export function JobsPage() {
     const executorParam = searchParams.get("executor");
     const groupParam = searchParams.get("group");
     const isNew = searchParams.get("new") === "1";
-    if (!executorParam && !groupParam && !isNew) return;
+    const openGroups = searchParams.get("groups") === "1";
+    if (!executorParam && !groupParam && !isNew && !openGroups) return;
 
     if (executorParam) {
       setColFilters((prev) => ({ ...prev, executor_code: { kind: "enum", values: [executorParam] } }));
@@ -298,6 +301,7 @@ export function JobsPage() {
       setPage(1);
     }
     if (isNew) setEditor({ mode: "new" });
+    if (openGroups) setGroupsOpen(true);
 
     setSearchParams(
       (prev) => {
@@ -305,6 +309,7 @@ export function JobsPage() {
         next.delete("executor");
         next.delete("group");
         next.delete("new");
+        next.delete("groups");
         return next;
       },
       { replace: true },
@@ -472,14 +477,15 @@ export function JobsPage() {
                 onChange={changeRange}
                 options={TIME_RANGES.map((item) => ({ value: item.value, label: item.label }))}
               />
-              <Link
-                to="/groups"
+              <button
+                type="button"
+                onClick={() => setGroupsOpen(true)}
                 title="管理分组：新建、改名、删除"
-                className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-ink"
+                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:border-line-strong hover:text-ink"
               >
                 <FolderCog className="size-3" />
                 管理分组
-              </Link>
+              </button>
               <ResetFiltersButton onReset={resetFilters} />
             </>
           }
@@ -525,6 +531,16 @@ export function JobsPage() {
         </Badge>
         由调度器按 cron / 间隔与有效窗口计算；停用或手动分派的计划该字段为空。
       </p>
+
+      <Drawer
+        open={groupsOpen}
+        onClose={() => setGroupsOpen(false)}
+        title="计划分组"
+        description="只是归类维度，不参与调度计算 · 改名即时生效"
+        width="w-full max-w-[960px]"
+      >
+        <GroupsManager />
+      </Drawer>
 
       <JobFormDrawer
         open={editor !== null}

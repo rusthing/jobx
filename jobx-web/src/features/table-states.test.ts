@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import groupsPage from "./groups/GroupsPage.tsx?raw";
+import groupsManager from "./groups/GroupsManager.tsx?raw";
 import jobsPage from "./jobs/JobsPage.tsx?raw";
 import tasksPage from "./tasks/TasksPage.tsx?raw";
 
 /** 已迁到母版 SpecTable 的页面：三态走 locale.emptyText，表头由表格统一渲染 */
 const specCases = [
-  { name: "计划分组", source: groupsPage, errorTitle: "分组列表加载失败" },
+  { name: "计划分组", source: groupsManager, errorTitle: "分组列表加载失败" },
   { name: "任务计划", source: jobsPage, errorTitle: "计划列表加载失败" },
   { name: "执行记录", source: tasksPage, errorTitle: "执行记录加载失败" },
 ];

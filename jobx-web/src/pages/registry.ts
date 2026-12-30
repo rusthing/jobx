@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import { ExecutorsPage } from "@/features/executors/ExecutorsPage";
-import { GroupsPage } from "@/features/groups/GroupsPage";
 import { JobsPage } from "@/features/jobs/JobsPage";
 import { OverviewPage } from "@/features/overview/OverviewPage";
 import { TasksPage } from "@/features/tasks/TasksPage";
@@ -16,7 +15,6 @@ import { TasksPage } from "@/features/tasks/TasksPage";
 export const PAGE_COMPONENTS: Record<string, ComponentType> = {
   overview: OverviewPage,
   jobs: JobsPage,
-  groups: GroupsPage,
   tasks: TasksPage,
   executors: ExecutorsPage,
 };
@@ -27,7 +25,6 @@ export const PAGE_COMPONENTS: Record<string, ComponentType> = {
  */
 export const PAGE_PERMS: Record<string, string> = {
   jobs: "GET:/jobx/job/page",
-  groups: "GET:/jobx/group/page",
   tasks: "GET:/jobx/task/page",
 };
 

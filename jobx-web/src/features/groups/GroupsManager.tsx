@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { keywordMatcher } from "@/lib/keyword";
-import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleSlash, FolderOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   Button,
   Field,
   IconButton,
   Input,
-  PageHeader,
   PanelState,
   ResetFiltersButton,
   SearchInput,
@@ -47,11 +45,9 @@ const importConfig = listImportConfig({
   ],
 });
 
-export function GroupsPage() {
+export function GroupsManager() {
   const toast = useToast();
   const now = useNow(60_000);
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   const [keywordInput, setKeywordInput] = useState("");
   // 即时查询 + 重置：jobx 不再有「查询」按钮，重置把关键字与排序一次清掉
@@ -64,23 +60,6 @@ export function GroupsPage() {
   const { data, isLoading, error, refetch } = useAllGroups();
   const allJobs = useAllJobs();
   const { create, update, remove } = useGroupMutations();
-
-  // 深链：/groups?new=1 直接打开新建
-  const urlNew = searchParams.get("new");
-  useEffect(() => {
-    if (urlNew === "1") {
-      setEditor({ mode: "new" });
-      setForm(EMPTY_FORM);
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete("new");
-          return next;
-        },
-        { replace: true },
-      );
-    }
-  }, [urlNew, setSearchParams]);
 
   /** 列声明：排序字段与后端列名一致，序号、密度、列宽、全屏由母版统一提供 */
   const columns: SpecColumn<Group>[] = [
@@ -118,14 +97,9 @@ export function GroupsPage() {
       render: (_value, group) => {
         const count = jobCounts.get(group.id) ?? 0;
         return count > 0 ? (
-          <button
-            type="button"
-            onClick={() => navigate(`/jobs?group=${group.id}`)}
-            className="tnum rounded-md px-1.5 py-0.5 font-mono text-[12px] text-accent-strong hover:bg-accent-soft"
-            title="在计划列表中查看该分组"
-          >
+          <span className="tnum rounded-md px-1.5 py-0.5 font-mono text-[12px] text-ink-soft" title="该分组下的计划数">
             {count}
-          </button>
+          </span>
         ) : (
           <span className="tnum font-mono text-[12px] text-muted/70">0</span>
         );
@@ -243,24 +217,22 @@ export function GroupsPage() {
   const total = data?.length ?? 0;
 
   return (
-    // 满高列：PageHeader 自然高，列表卡片吃满剩余高度（adm-web 列表页高度链）
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PageHeader
-        title="计划分组"
-        subtitle={
-          <>
-            只是归类维度，不参与调度计算 · 共{" "}
-            <span className="tnum font-mono text-ink-soft">{total}</span> 个
-          </>
-        }
-        actions={
-          <>
-            <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
-              新建分组
-            </Button>
-          </>
-        }
-      />
+    // 满高列：嵌在任务计划页的分组抽屉里，工具栏吃自然高、表格吃满剩余高度
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          value={keywordInput}
+          onChange={setKeywordInput}
+          placeholder="搜索分组名、备注…"
+          ariaLabel="搜索计划分组"
+          size="md"
+          className="min-w-[200px] flex-1"
+        />
+        <ResetFiltersButton onReset={resetFilters} />
+        <Button size="sm" variant="primary" icon={<Plus className="size-3.5" />} onClick={openNew}>
+          新建分组
+        </Button>
+      </div>
 
       {/* 列表卡片：工具栏与表格都由母版 SpecTable 提供，这里只给数据与列 */}
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-line bg-surface shadow-panel">
@@ -276,19 +248,6 @@ export function GroupsPage() {
           sorts={sorts}
           onSortsChange={(next) => { setSorts(next); }}
           rowClassName={() => "group transition-colors hover:bg-row-hover"}
-          toolbarLeft={
-            <>
-              <SearchInput
-                value={keywordInput}
-                onChange={setKeywordInput}
-                placeholder="搜索分组名、备注…"
-                ariaLabel="搜索计划分组"
-                size="md"
-                className="min-w-[200px] flex-1"
-              />
-              <ResetFiltersButton onReset={resetFilters} />
-            </>
-          }
           locale={{
             emptyText: error ? (
               <PanelState
@@ -324,7 +283,8 @@ export function GroupsPage() {
         />
       </section>
 
-      <p className="mt-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
+      <p className="mt-1 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] leading-relaxed text-muted/80">
+        共 <span className="tnum font-mono text-ink-soft">{total}</span> 个分组；
         删除受外键保护：分组下仍有计划时服务端会拒绝（<code className="font-mono text-[11px]">on delete restrict</code>），
         先把计划移到别的组或归为未分组。
       </p>

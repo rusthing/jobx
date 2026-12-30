@@ -218,6 +218,7 @@ export function AppRoutes() {
         >
           <Route index element={indexElement} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="groups" element={<Navigate to="/jobs?groups=1" replace />} />
           {menuRoutes.map(({ path, menu }) => (
             <Route key={menu.id} path={path} element={renderMenu(menu)} />
           ))}

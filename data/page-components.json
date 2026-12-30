@@ -2,7 +2,6 @@
   "app": "jobx",
   "components": [
     "executors",
-    "groups",
     "jobs",
     "overview",
     "tasks"
